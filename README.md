@@ -20,6 +20,15 @@ Stack: Laravel API, MySQL 8, React Vite, Bootstrap 5, Capacitor Android/iOS.
 3. Folder select karo, phir `doctor-patient-platform.code-workspace` file khol lo.
 4. Baad mein naya code lene ke liye VS Code terminal mein `git pull` chalao.
 
+## Ek click mein localhost par chalana (Windows)
+Project folder mein `start-local.bat` par double click karein. Pehli dafa
+ye backend/frontend packages install karega, SQLite database banayega,
+admin password poochega (admin email `admin@test.com`), phir backend aur
+frontend alag window mein start karke browser mein
+`http://localhost:5173` khol dega. Zaroori: PHP 8.2+, Composer aur
+Node.js 20+ pehle se install hon, warna file saaf bata degi ke kya
+missing hai. Band karne ke liye dono kaali window band kar dein.
+
 ## Backend chalana
 Zaroori: PHP 8.2 ya zyada, Composer, MySQL 8 (ya local test ke liye SQLite).
 
