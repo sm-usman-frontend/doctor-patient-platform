@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Services\SmartSearchService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -32,10 +33,10 @@ class LocationSeeder extends Seeder
         // [city, province, urdu, aliases]
         $cities = [
             ['Peshawar', 'Khyber Pakhtunkhwa', 'پشاور', ['pishawar', 'پشاور']],
-            ['Lahore', 'Punjab', 'لاہور', ['lahor', 'لاہور']],
-            ['Islamabad', 'Islamabad Capital Territory', 'اسلام آباد', ['islam abad', 'اسلام آباد']],
-            ['Karachi', 'Sindh', 'کراچی', ['کراچی']],
-            ['Rawalpindi', 'Punjab', 'راولپنڈی', ['pindi', 'راولپنڈی']],
+            ['Lahore', 'Punjab', 'لاہور', ['lahor', 'لاہور', 'lhr']],
+            ['Islamabad', 'Islamabad Capital Territory', 'اسلام آباد', ['islam abad', 'اسلام آباد', 'isb']],
+            ['Karachi', 'Sindh', 'کراچی', ['کراچی', 'khi']],
+            ['Rawalpindi', 'Punjab', 'راولپنڈی', ['pindi', 'راولپنڈی', 'rwp']],
             ['Faisalabad', 'Punjab', 'فیصل آباد', ['lyallpur', 'فیصل آباد']],
             ['Multan', 'Punjab', 'ملتان', ['ملتان']],
             ['Quetta', 'Balochistan', 'کوئٹہ', ['کوئٹہ', 'quetta']],
@@ -68,7 +69,7 @@ class LocationSeeder extends Seeder
             $cityId = DB::table('cities')->where('slug', Str::slug($nameEn))->value('id');
             foreach (array_unique(array_merge([strtolower($nameEn), $nameUr], $aliases)) as $alias) {
                 DB::table('city_aliases')->updateOrInsert(
-                    ['city_id' => $cityId, 'normalized_alias' => mb_strtolower(trim($alias))],
+                    ['city_id' => $cityId, 'normalized_alias' => SmartSearchService::normalize($alias)],
                     ['alias' => $alias, 'created_at' => now(), 'updated_at' => now()]
                 );
             }

@@ -6,6 +6,7 @@ use App\Mail\DoctorRegistrationSubmittedMail;
 use App\Models\AdminNotification;
 use App\Models\City;
 use App\Models\Doctor;
+use App\Models\Province;
 use App\Models\RegistrationPayment;
 use App\Models\Setting;
 use App\Models\Specialization;
@@ -53,18 +54,19 @@ class DoctorRegistrationService
 
                 $specialization = Specialization::find($data['specialization_id']);
                 $city = City::find($data['city_id']);
+                $province = Province::find($data['province_id']);
 
-                $searchText = collect([
+                // search_text naam, specialization aur city ke tamam
+                // English/Urdu/Roman alias ke sath normalized banta hai.
+                $searchText = SmartSearchService::buildDoctorSearchText(
                     $data['name'],
                     $data['name_ur'] ?? null,
                     $data['qualifications'],
                     $data['clinic_name'] ?? null,
-                    $specialization?->name_en,
-                    $specialization?->name_ur,
-                    $specialization?->name_roman,
-                    $city?->name_en,
-                    $city?->name_ur,
-                ])->filter()->implode(' ');
+                    $specialization,
+                    $city,
+                    $province,
+                );
 
                 $doctor = Doctor::create([
                     'user_id' => $user->id,

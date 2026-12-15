@@ -123,9 +123,9 @@ class DoctorRegistrationPhase3Test extends TestCase
         $this->assertSame('pending', $doctor->status);
         $this->assertSame('03007654321', User::first()->phone);
         $this->assertSame('dr-ahmed-khan-'.$doctor->id, $doctor->slug);
-        $this->assertStringContainsString('Cardiologist', $doctor->search_text);
-        $this->assertStringContainsString('Dil ka doctor', $doctor->search_text);
-        $this->assertStringContainsString('Peshawar', $doctor->search_text);
+        $this->assertStringContainsString('cardiologist', $doctor->search_text);
+        $this->assertStringContainsString('dil ka doctor', $doctor->search_text);
+        $this->assertStringContainsString('peshawar', $doctor->search_text);
         $this->assertTrue($doctor->consultation_online);
         $this->assertSame(1500, $doctor->fee);
 

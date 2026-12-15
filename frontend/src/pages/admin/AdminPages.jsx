@@ -32,7 +32,7 @@ export function AdminLayout({ title, children }) {
   const links = [
     ['/admin', 'dashboard'], ['/admin/doctors', 'doctors'], ['/admin/users', 'patients'],
     ['/admin/payments', 'pendingRenewals'], ['/admin/reviews', 'reviews'], ['/admin/notifications', 'notifications'],
-    ['/admin/catalog', 'catalog'], ['/admin/settings', 'settings'],
+    ['/admin/search-logs', 'searchLogs'], ['/admin/catalog', 'catalog'], ['/admin/settings', 'settings'],
   ]
   return (
     <main className="container admin-page">
@@ -764,6 +764,79 @@ export function AdminCatalogPage() {
             </li>))}</ul>
         </div></section>
       </div>
+    </AdminLayout>
+  )
+}
+
+export function AdminSearchLogsPage() {
+  const { t, i18n } = useTranslation()
+  const ur = i18n.language === 'ur'
+  const [zeroOnly, setZeroOnly] = useState(false)
+  const { data, error, loading } = useLoad(
+    async () => (await api.get('/admin/search-logs', {
+      params: zeroOnly ? { zero_only: 1 } : {},
+    })).data.data,
+    [zeroOnly],
+  )
+  const logs = data?.logs?.data || []
+  const summary = data?.summary
+  const interpretedText = (log) => [
+    ur && log.specialization_ur ? log.specialization_ur : log.specialization,
+    ur && log.city_ur ? log.city_ur : log.city,
+    ur && log.province_ur ? log.province_ur : log.province,
+    log.name_query,
+  ].filter(Boolean).join(' · ') || '-'
+
+  return (
+    <AdminLayout title={t('searchLogs')}>
+      <p className="text-muted">{t('searchLogsText')}</p>
+      <div className="d-flex gap-2 flex-wrap align-items-center mb-3">
+        <button type="button" className={`btn btn-sm ${zeroOnly ? 'btn-teal' : 'btn-outline-teal'}`}
+          aria-pressed={zeroOnly} onClick={() => setZeroOnly((value) => !value)}>
+          {t('zeroResultsOnly')}
+        </button>
+        <Link className="btn btn-outline-teal btn-sm" to="/admin/catalog">{t('addAliases')}</Link>
+        {summary && (
+          <span className="text-muted">
+            {t('searchLogsSummary', { total: summary.total, zero: summary.zero_results })}
+          </span>
+        )}
+      </div>
+      <FormAlert message={error} />
+      {summary?.top_zero_queries?.length > 0 && (
+        <div className="admin-card mb-3">
+          <h3>{t('topZeroSearches')}</h3>
+          <ul className="list-group">
+            {summary.top_zero_queries.map((item) => (
+              <li key={item.query} className="list-group-item d-flex justify-content-between">
+                <span>{item.query}</span>
+                <span className="badge status-rejected">{item.searches}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {loading ? <p>{t('loading')}</p> : logs.length === 0 ? <p>{t('noData')}</p> : (
+        <div className="table-responsive"><table className="table align-middle">
+          <thead><tr>
+            <th>{t('searchQuery')}</th><th>{t('interpretedSearch')}</th>
+            <th>{t('results')}</th><th>{t('submitted')}</th>
+          </tr></thead>
+          <tbody>{logs.map((log) => (
+            <tr key={log.id}>
+              <td>{log.query}</td>
+              <td>{interpretedText(log)}</td>
+              <td>
+                {log.results_count}
+                {log.similar_results && (
+                  <span className="badge status-pending ms-2">{t('similarBadge')}</span>
+                )}
+              </td>
+              <td>{log.created_at ? new Date(log.created_at).toLocaleString() : '-'}</td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+      )}
     </AdminLayout>
   )
 }

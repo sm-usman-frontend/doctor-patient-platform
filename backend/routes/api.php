@@ -27,9 +27,12 @@ Route::prefix('v1')->group(function () {
     Route::get('/settings/payment-methods', [SettingsController::class, 'paymentMethods']);
 
     // Patient public hissa: sirf approved active/grace doctors.
-    // Search abhi simple hai, smart Roman Urdu search Phase 7 mein aayegi.
+    // Search smart hai: English, Urdu aur Roman Urdu ek hi box mein.
     Route::get('/home', [PublicDoctorController::class, 'home']);
-    Route::get('/doctors', [PublicDoctorController::class, 'index']);
+    Route::get('/doctors', [PublicDoctorController::class, 'index'])
+        ->middleware('throttle:90,1');
+    Route::get('/search/suggestions', [PublicDoctorController::class, 'suggestions'])
+        ->middleware('throttle:180,1');
     Route::get('/doctors/{slug}', [PublicDoctorController::class, 'show']);
 
     Route::prefix('auth')->group(function () {
@@ -113,6 +116,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/notifications/read-all', [AdminController::class, 'markAllNotificationsRead']);
             Route::post('/notifications/{notification}/read', [AdminController::class, 'markNotificationRead']);
             Route::get('/audit-logs', [AdminController::class, 'auditLogs']);
+            Route::get('/search-logs', [AdminController::class, 'searchLogs']);
             Route::get('/specializations', [AdminCatalogController::class, 'specializations']);
             Route::post('/specializations', [AdminCatalogController::class, 'storeSpecialization']);
             Route::put('/specializations/{specialization}', [AdminCatalogController::class, 'updateSpecialization']);

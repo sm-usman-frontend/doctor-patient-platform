@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import api, { extractErrors } from '../api/client'
 import { DoctorCard } from './public/PublicPages'
+import SearchBox from '../components/SearchBox'
 
 function localizedName(item, ur) {
   return ur && item.name_ur ? item.name_ur : item.name_en
@@ -25,11 +26,10 @@ export default function HomePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const onSearch = (event) => {
-    event.preventDefault()
-    // Abhi simple naam/specialization/city search hai.
-    // Smart English/Urdu/Roman Urdu search Phase 7 mein aayegi.
-    navigate(query.trim() ? `/doctors?q=${encodeURIComponent(query.trim())}` : '/doctors')
+  const onSearch = (text) => {
+    // Smart search: English, Urdu aur Roman Urdu ek hi box mein,
+    // masalan "Dil ka doctor in Peshawar" ya "دل کا ڈاکٹر پشاور".
+    navigate(text ? `/doctors?q=${encodeURIComponent(text)}` : '/doctors')
   }
 
   const featured = home?.featured_doctors || []
@@ -40,16 +40,13 @@ export default function HomePage() {
     <main className="container hero">
       <h1>{t('appName')}</h1>
       <p className="tagline">{t('tagline')}</p>
-      <form className="search-box" onSubmit={onSearch}>
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={t('searchPlaceholder')}
-          aria-label={t('search')}
-        />
-        <button type="submit">{t('search')}</button>
-      </form>
+      <SearchBox
+        id="home-search"
+        value={query}
+        onValueChange={setQuery}
+        onSearch={onSearch}
+        placeholder={t('searchPlaceholder')}
+      />
 
       <section className="home-section">
         <div className="home-section-heading">

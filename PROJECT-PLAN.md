@@ -129,3 +129,23 @@ Stack requested: PHP Laravel REST API (document mein 11, security advisories ki 
 - Patient dashboard: apni maloomat, mere reviews, password change.
 - Tests: backend 51 passed, frontend build pass, lint 0 errors,
   migrate:fresh --seed SQLite pass. Asal SMTP aur MySQL 8 test launch par.
+
+## Phase 7 status (2026-12-15)
+- Multilingual smart search mukammal: ek hi box English, Urdu aur
+  Roman Urdu samajhta hai. 5 lazmi examples test mein pass hain
+  (Dil ka doctor in Peshawar, Skin Specialist in Islamabad,
+  Bachon ka doctor, Dr Ahmed in Lahore, دل کا ڈاکٹر پشاور).
+- Normalization: case, Urdu digits, Arabic/Urdu haroof farq, harakat.
+  Alias phrase lambe pehle match, noise words hataye jate hain, baaki
+  lafz naam hai Ahmed/Ahmad/احمد variants ke sath.
+- Seeder alias barhaye gaye: 201 specialization, 53 city.
+  search_text registration/profile edit par tamam alias ke sath
+  normalized banta hai.
+- Interpreted chips frontend par, chip hatane se woh hissa nikal
+  jata hai. Sakht match na mile to similar results flag ke sath
+  qareebi doctors. Suggestions autocomplete keyboard ke sath.
+- Search logs admin panel mein zero-result filter aur top zero
+  searches ke sath, catalog se alias add karne ka link.
+- Tests: backend 61 passed, frontend build pass, lint 0 errors,
+  migrate:fresh --seed SQLite pass. Asal SMTP aur MySQL 8 test launch par.
+

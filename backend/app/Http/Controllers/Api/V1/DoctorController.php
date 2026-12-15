@@ -9,10 +9,12 @@ use App\Models\AdminNotification;
 use App\Models\City;
 use App\Models\Doctor;
 use App\Models\DoctorMessage;
+use App\Models\Province;
 use App\Models\RegistrationPayment;
 use App\Models\Setting;
 use App\Models\Specialization;
 use App\Services\AvailabilityValidator;
+use App\Services\SmartSearchService;
 use App\Services\SubscriptionService;
 use App\Services\VideoDurationChecker;
 use Illuminate\Http\JsonResponse;
@@ -138,12 +140,11 @@ class DoctorController extends Controller
             unset($data['phone']);
             $specialization = Specialization::find($data['specialization_id']);
             $city = City::find($data['city_id']);
-            $data['search_text'] = collect([
+            $province = Province::find($data['province_id']);
+            $data['search_text'] = SmartSearchService::buildDoctorSearchText(
                 $data['name'], $data['name_ur'] ?? null, $data['qualifications'],
-                $data['clinic_name'] ?? null, $specialization?->name_en,
-                $specialization?->name_ur, $specialization?->name_roman,
-                $city?->name_en, $city?->name_ur,
-            ])->filter()->implode(' ');
+                $data['clinic_name'] ?? null, $specialization, $city, $province,
+            );
             $data['slug'] = (Str::slug($data['name']) ?: 'doctor').'-'.$doctor->id;
             $doctor->update($data);
         });

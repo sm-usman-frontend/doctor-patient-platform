@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import api, { extractErrors } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
 import FormField, { FormAlert } from '../../components/FormField'
+import SearchBox from '../../components/SearchBox'
 
 const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0]
 const DAY_KEYS = ['daySunday', 'dayMonday', 'dayTuesday', 'dayWednesday', 'dayThursday', 'dayFriday', 'daySaturday']
@@ -110,20 +111,108 @@ const EMPTY_FILTERS = {
   available_today: false, sort: 'rating',
 }
 
+const NOISE_WORDS = new Set([
+  'ka', 'ki', 'ke', 'ko', 'in', 'mein', 'main', 'near', 'dr', 'doctor',
+  'doctors', 'specialist', 'specialists', 'wala', 'wali', 'walay', 'wale',
+  'کا', 'کی', 'کے', 'کو', 'میں', 'ڈاکٹر', 'ماہر', 'والا', 'والی', 'والے',
+])
+
+function filtersFromParams(params) {
+  return {
+    ...EMPTY_FILTERS,
+    q: params.get('q') || '',
+    specialization_id: params.get('specialization_id') || '',
+    city_id: params.get('city_id') || '',
+    province_id: params.get('province_id') || '',
+    fee_min: params.get('fee_min') || '',
+    fee_max: params.get('fee_max') || '',
+    min_rating: params.get('min_rating') || '',
+    consultation: params.get('consultation') || '',
+    available_today: params.get('available_today') === '1',
+    sort: params.get('sort') || 'rating',
+  }
+}
+
+// Interpreted chip hatane par woh hissa search text se nikal jaye.
+function removeMatchedPart(query, matched) {
+  if (!matched) return query
+  const words = query.trim().split(/\s+/)
+  const target = matched.trim().toLowerCase().split(/\s+/)
+  for (let start = 0; start + target.length <= words.length; start++) {
+    const slice = words.slice(start, start + target.length).map((w) => w.toLowerCase())
+    if (slice.join(' ') === target.join(' ')) {
+      words.splice(start, target.length)
+      break
+    }
+  }
+  const remaining = words.filter((word) => !NOISE_WORDS.has(word.toLowerCase()))
+  return remaining.join(' ')
+}
+
+function InterpretedChips({ interpreted, onRemove }) {
+  const { t, i18n } = useTranslation()
+  const ur = i18n.language === 'ur'
+  const chips = []
+  if (interpreted.specialization) {
+    chips.push({
+      key: 'specialization',
+      label: localizedName(interpreted.specialization, ur),
+      matched: interpreted.specialization.matched,
+    })
+  }
+  if (interpreted.city) {
+    chips.push({
+      key: 'city',
+      label: localizedName(interpreted.city, ur),
+      matched: interpreted.city.matched,
+    })
+  }
+  if (interpreted.province) {
+    chips.push({
+      key: 'province',
+      label: localizedName(interpreted.province, ur),
+      matched: interpreted.province.matched,
+    })
+  }
+  if (interpreted.name) {
+    chips.push({ key: 'name', label: interpreted.name, matched: interpreted.name })
+  }
+  if (chips.length === 0) return null
+  return (
+    <div className="interpreted-chips" aria-label={t('interpretedSearch')}>
+      <span className="text-muted">{t('interpretedSearch')}:</span>
+      {chips.map((chip) => (
+        <span key={chip.key} className="interpreted-chip">
+          {chip.label}
+          <button type="button" aria-label={`${t('removeSearchPart')}: ${chip.label}`}
+            onClick={() => onRemove(chip.matched)}>×</button>
+        </span>
+      ))}
+    </div>
+  )
+}
+
 export function DoctorsListingPage() {
   const { t, i18n } = useTranslation()
   const ur = i18n.language === 'ur'
   const [searchParams, setSearchParams] = useSearchParams()
-  const [filters, setFilters] = useState(() => ({
-    ...EMPTY_FILTERS,
-    q: searchParams.get('q') || '',
-    specialization_id: searchParams.get('specialization_id') || '',
-    city_id: searchParams.get('city_id') || '',
-    province_id: searchParams.get('province_id') || '',
-  }))
+  const [filters, setFilters] = useState(() => filtersFromParams(searchParams))
   const [applied, setApplied] = useState(filters)
   const [page, setPage] = useState(1)
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const appliedKey = useRef(JSON.stringify(filters))
+
+  // Search URL mein rehti hai: share link aur back button par
+  // wohi search aur filters wapas aa jayein.
+  useEffect(() => {
+    const parsed = filtersFromParams(searchParams)
+    const key = JSON.stringify(parsed)
+    if (key === appliedKey.current) return
+    appliedKey.current = key
+    setFilters(parsed)
+    setApplied(parsed)
+    setPage(1)
+  }, [searchParams])
 
   const lookups = useLoad(async () => {
     const [specializations, cities, provinces] = await Promise.all([
@@ -137,7 +226,7 @@ export function DoctorsListingPage() {
   })
 
   const listing = useLoad(async () => {
-    const params = { page, per_page: 12, sort: applied.sort }
+    const params = { page, per_page: 12, sort: applied.sort, locale: ur ? 'ur' : 'en' }
     Object.entries(applied).forEach(([key, value]) => {
       if (key === 'sort') return
       if (key === 'available_today') {
@@ -147,30 +236,39 @@ export function DoctorsListingPage() {
       }
     })
     return (await api.get('/doctors', { params })).data.data
-  }, [applied, page])
+  }, [applied, page, ur])
 
   const update = (field) => (event) => {
     const value = event.target.type === 'checkbox' ? event.target.checked : event.target.value
     setFilters((current) => ({ ...current, [field]: value }))
   }
 
-  const apply = (event) => {
-    event.preventDefault()
+  const applyFilters = (next) => {
+    appliedKey.current = JSON.stringify(next)
+    setFilters(next)
+    setApplied(next)
     setPage(1)
-    setApplied(filters)
     setFiltersOpen(false)
     const params = {}
-    Object.entries(filters).forEach(([key, value]) => {
+    Object.entries(next).forEach(([key, value]) => {
+      if (key === 'sort' && value === 'rating') return
       if (value !== '' && value !== false) params[key] = value === true ? '1' : value
     })
     setSearchParams(params)
   }
 
-  const clear = () => {
-    setFilters(EMPTY_FILTERS)
-    setApplied(EMPTY_FILTERS)
-    setPage(1)
-    setSearchParams({})
+  const apply = (event) => {
+    event.preventDefault()
+    applyFilters(filters)
+  }
+
+  const clear = () => applyFilters(EMPTY_FILTERS)
+
+  // Suggestion click ya search submit par foran search ho jaye.
+  const searchNow = (text) => applyFilters({ ...filters, q: text })
+
+  const removeChip = (matched) => {
+    applyFilters({ ...applied, q: removeMatchedPart(applied.q, matched) })
   }
 
   const cities = (lookups.data?.cities || []).filter(
@@ -191,8 +289,14 @@ export function DoctorsListingPage() {
           <form className="admin-card" onSubmit={apply}>
             <h2 className="admin-title">{t('filters')}</h2>
             <FormField id="filter-q" label={t('search')}>
-              <input id="filter-q" type="search" className="form-control" value={filters.q}
-                onChange={update('q')} placeholder={t('searchDoctorsPlaceholder')} />
+              <SearchBox
+                id="filter-q"
+                variant="filter"
+                value={filters.q}
+                onValueChange={(text) => setFilters((current) => ({ ...current, q: text }))}
+                onSearch={searchNow}
+                placeholder={t('searchDoctorsPlaceholder')}
+              />
             </FormField>
             <FormField id="filter-specialization" label={t('specialization')}>
               <select id="filter-specialization" className="form-select" value={filters.specialization_id}
@@ -274,9 +378,34 @@ export function DoctorsListingPage() {
         </aside>
         <section className="col-lg-9">
           <FormAlert message={listing.error || lookups.error} />
+          {applied.q && listing.data?.interpreted && (
+            <InterpretedChips
+              interpreted={listing.data.interpreted}
+              onRemove={removeChip}
+            />
+          )}
+          {!listing.loading && listing.data?.similar_results && doctors.length > 0 && (
+            <div className="alert alert-warning" role="status">{t('similarResults')}</div>
+          )}
           {listing.loading ? <DoctorSkeletons /> : doctors.length === 0 ? (
             <div className="admin-card text-center">
-              <p className="mb-0">{t('noDoctorsFound')}</p>
+              <p className="mb-2">{t('noDoctorsFound')}</p>
+              {applied.q && (
+                <>
+                  <p className="text-muted">{t('searchAdvice')}</p>
+                  <p className="mb-2"><strong>{t('popularSearches')}</strong></p>
+                  <div className="d-flex gap-2 justify-content-center flex-wrap">
+                    {[
+                      ['Dil ka doctor', 'popularDil'],
+                      ['Bachon ka doctor', 'popularBachon'],
+                      ['Skin specialist', 'popularSkin'],
+                    ].map(([query, key]) => (
+                      <button key={query} type="button" className="btn btn-outline-teal btn-sm"
+                        onClick={() => searchNow(query)}>{t(key)}</button>
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
           ) : (
             <>

@@ -6,7 +6,10 @@ use App\Http\Controllers\Api\V1\Concerns\ApiResponses;
 use App\Http\Controllers\Controller;
 use App\Models\City;
 use App\Models\Doctor;
+use App\Models\SearchLog;
 use App\Models\Specialization;
+use App\Services\SmartSearchService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -18,17 +21,21 @@ use Illuminate\Support\Facades\Storage;
  * chal raha hai, wohi nazar aate hain (Doctor::scopePubliclyVisible).
  * Doctor ka email ya payment maloomat public jawab mein kabhi nahi jati.
  *
- * Note: search abhi simple hai (naam, specialization, city par LIKE).
- * Smart English/Urdu/Roman Urdu search Phase 7 mein aayegi.
+ * Search smart hai: ek hi box English, Urdu aur Roman Urdu samajhta
+ * hai (SmartSearchService), masalan "Dil ka doctor in Peshawar" ya
+ * "دل کا ڈاکٹر پشاور" dono Cardiologist + Peshawar ban jate hain.
  */
 class PublicDoctorController extends Controller
 {
     use ApiResponses;
 
+    public function __construct(private SmartSearchService $smartSearch) {}
+
     public function index(Request $request): JsonResponse
     {
         $data = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
+            'locale' => ['nullable', 'in:en,ur'],
             'specialization_id' => ['nullable', 'integer', 'min:1'],
             'city_id' => ['nullable', 'integer', 'min:1'],
             'province_id' => ['nullable', 'integer', 'min:1'],
@@ -41,18 +48,113 @@ class PublicDoctorController extends Controller
             'per_page' => ['nullable', 'integer', 'min:1', 'max:50'],
         ]);
 
+        $searchText = trim((string) ($data['q'] ?? ''));
+        $parsed = $searchText !== '' ? $this->smartSearch->parse($searchText) : null;
+        $hasCriteria = $parsed && ($parsed['specialization'] || $parsed['city']
+            || $parsed['province'] || $parsed['name_tokens']);
+
+        // Sakht match pehle. Na mile to naram tareeqa: pehle city hata
+        // kar specialization ke doctors, phir specialization hata kar
+        // city ke doctors, aakhir mein sirf specialization ya sirf city.
+        // Har step par kam az kam ek pehchani cheez lazmi rehti hai,
+        // warna tamam doctors similar ban kar aa jayenge.
+        $attempts = [[true, true, true]];
+        if ($hasCriteria) {
+            $hasSpec = (bool) $parsed['specialization'];
+            $hasLocation = (bool) ($parsed['city'] || $parsed['province']);
+            $hasName = $parsed['name_tokens'] !== [];
+            if ($hasLocation && ($hasSpec || $hasName)) {
+                $attempts[] = [true, false, true];
+            }
+            if ($hasSpec && ($hasLocation || $hasName)) {
+                $attempts[] = [false, true, true];
+            }
+            if ($hasSpec && $hasName) {
+                $attempts[] = [true, false, false];
+            }
+            if ($hasLocation && $hasName) {
+                $attempts[] = [false, true, false];
+            }
+        }
+
+        $page = null;
+        $similar = false;
+        foreach ($attempts as $index => [$useSpec, $useLocation, $useName]) {
+            $query = $this->listingQuery($data, $parsed, $useSpec, $useLocation, $useName);
+            if ($index < count($attempts) - 1 && ! (clone $query)->exists()) {
+                continue;
+            }
+            $page = $query->paginate($data['per_page'] ?? 12);
+            $similar = $index > 0 && $page->total() > 0;
+            break;
+        }
+
+        $page->getCollection()->transform(fn (Doctor $doctor) => $this->cardData($doctor));
+
+        if ($searchText !== '' && $parsed) {
+            SearchLog::create([
+                'query' => $searchText,
+                'normalized_query' => $parsed['normalized'],
+                'results_count' => $page->total(),
+                'locale' => $data['locale'] ?? null,
+                'specialization_id' => $parsed['specialization']?->id,
+                'city_id' => $parsed['city']?->id,
+                'province_id' => $parsed['province']?->id,
+                'name_query' => $parsed['name'],
+                'similar_results' => $similar,
+            ]);
+        }
+
+        return $this->success(array_merge($page->toArray(), [
+            'query' => $searchText !== '' ? $searchText : null,
+            'interpreted' => $parsed ? $this->smartSearch->interpreted($parsed) : null,
+            'similar_results' => $similar,
+        ]), 'Doctors.');
+    }
+
+    /** Autocomplete: specialization, city aur public doctor naam. */
+    public function suggestions(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'limit' => ['nullable', 'integer', 'min:1', 'max:10'],
+        ]);
+
+        return $this->success(
+            $this->smartSearch->suggestions((string) ($data['q'] ?? ''), $data['limit'] ?? 10),
+            'Search suggestions.'
+        );
+    }
+
+    /**
+     * Listing query filters aur pehchani gayi search ke sath.
+     * Dropdown se chuna gaya filter hamesha pehle, pehchani gayi
+     * specialization/city tabhi lagti hai jab dropdown khali ho.
+     */
+    private function listingQuery(array $data, ?array $parsed, bool $useSpec, bool $useLocation, bool $useName): Builder
+    {
         $query = Doctor::query()
             ->publiclyVisible()
             ->with(['specialization:id,name_en,name_ur,name_roman,slug', 'city:id,name_en,name_ur,slug', 'province:id,name_en,name_ur,slug']);
 
         if (! empty($data['specialization_id'])) {
             $query->where('specialization_id', $data['specialization_id']);
+        } elseif ($useSpec && $parsed && $parsed['specialization']) {
+            $query->where('specialization_id', $parsed['specialization']->id);
         }
         if (! empty($data['city_id'])) {
             $query->where('city_id', $data['city_id']);
+        } elseif ($useLocation && $parsed && $parsed['city']) {
+            $query->where('city_id', $parsed['city']->id);
         }
         if (! empty($data['province_id'])) {
             $query->where('province_id', $data['province_id']);
+        } elseif ($useLocation && $parsed && $parsed['province']
+            && empty($data['city_id']) && ! $parsed['city']) {
+            $query->where('province_id', $parsed['province']->id);
+        }
+        if ($useName && $parsed && $parsed['name_tokens']) {
+            $this->smartSearch->applyNameSearch($query, $parsed['name_tokens']);
         }
         if (isset($data['fee_min'])) {
             $query->whereNotNull('fee')->where('fee', '>=', $data['fee_min']);
@@ -75,23 +177,6 @@ class PublicDoctorController extends Controller
             $query->whereHas('availabilities', fn ($slot) => $slot
                 ->where('day_of_week', $today)->where('is_active', true));
         }
-        if (! empty($data['q'])) {
-            $term = '%'.addcslashes(trim($data['q']), '%_\\').'%';
-            $query->where(function ($q) use ($term) {
-                $q->where('name', 'like', $term)
-                    ->orWhere('name_ur', 'like', $term)
-                    ->orWhereHas('specialization', fn ($s) => $s
-                        ->where('name_en', 'like', $term)
-                        ->orWhere('name_ur', 'like', $term)
-                        ->orWhere('name_roman', 'like', $term))
-                    ->orWhereHas('city', fn ($c) => $c
-                        ->where('name_en', 'like', $term)
-                        ->orWhere('name_ur', 'like', $term))
-                    ->orWhereHas('province', fn ($p) => $p
-                        ->where('name_en', 'like', $term)
-                        ->orWhere('name_ur', 'like', $term));
-            });
-        }
 
         match ($data['sort'] ?? 'rating') {
             'fee_asc' => $query->orderByRaw('fee IS NULL')->orderBy('fee'),
@@ -101,10 +186,7 @@ class PublicDoctorController extends Controller
             default => $query->orderByDesc('rating_avg')->orderByDesc('rating_count')->latest(),
         };
 
-        $page = $query->paginate($data['per_page'] ?? 12);
-        $page->getCollection()->transform(fn (Doctor $doctor) => $this->cardData($doctor));
-
-        return $this->success($page, 'Doctors.');
+        return $query;
     }
 
     public function show(Request $request, string $slug): JsonResponse

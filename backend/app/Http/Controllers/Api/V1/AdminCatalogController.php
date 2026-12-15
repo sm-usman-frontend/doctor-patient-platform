@@ -11,6 +11,7 @@ use App\Models\SpecializationAlias;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use App\Services\SmartSearchService;
 use Illuminate\Validation\Rule;
 
 class AdminCatalogController extends Controller
@@ -192,7 +193,8 @@ class AdminCatalogController extends Controller
 
     private function normalize(string $alias): string
     {
-        return Str::lower(trim(preg_replace('/\s+/', ' ', $alias)));
+        // Alias wohi normalization se save ho jo smart search query par lagti hai.
+        return SmartSearchService::normalize($alias);
     }
 
     private function uniqueSlug(string $model, string $name): string

@@ -252,8 +252,8 @@ php artisan schedule:list
 Home page par asal featured/top-rated doctors, specialization cards aur
 city cards backend se aate hain, sirf asal counts ke sath. Doctor na hon
 to saaf khali message aata hai, koi fake doctor ya fake count nahi dikhta.
-Search box abhi simple naam/specialization/city search par listing page
-par le jata hai. Smart English/Urdu/Roman Urdu search Phase 7 mein aayegi.
+Search box smart hai (Phase 7): English, Urdu aur Roman Urdu ek hi box
+mein samajhta hai, tafseel neeche Phase 7 section mein hai.
 
 Patient ko sirf approved doctor nazar aata hai jis ki subscription active
 hai ya grace period chal raha hai. Pending, rejected, suspended aur
@@ -264,7 +264,7 @@ profile par sirf Call/WhatsApp ke liye phone number jata hai.
 | Method | Endpoint | Kaam |
 |---|---|---|
 | GET | `/api/v1/home` | Featured doctors, specializations aur cities asal counts ke sath |
-| GET | `/api/v1/doctors` | Public listing, filters, sort, simple `q` search, pagination |
+| GET | `/api/v1/doctors` | Public listing, filters, sort, smart `q` search, pagination |
 | GET | `/api/v1/doctors/{slug}` | Public profile, timings, media, reviews pagination |
 | POST | `/api/v1/doctors/{slug}/reviews` | Login patient review de, dobara bhejne par purana update |
 | PUT/DELETE | `/api/v1/doctors/{slug}/reviews/{review}` | Apna review badlo/hatao |
@@ -290,3 +290,57 @@ WhatsApp, Share, timings, clinic image/video, reviews, review form) aur
 `/patient/dashboard` (apni maloomat, mere reviews edit/delete ke sath,
 password change). Tamam text English/Urdu mein hain, Urdu mein doctor ka
 Urdu naam, about aur specialization jahan maujood ho wahan dikhta hai.
+
+## Phase 7: Multilingual smart search (English / Urdu / Roman Urdu)
+Ek hi search box teeno zubanain mila hua samajhta hai, user ko language
+select nahi karni parti. Lazmi examples test mein pass hain:
+
+| Search | Matlab |
+|---|---|
+| `Dil ka doctor in Peshawar` | Cardiologist + Peshawar |
+| `Skin Specialist in Islamabad` | Dermatologist + Islamabad |
+| `Bachon ka doctor` | Pediatrician |
+| `Dr Ahmed in Lahore` | Naam Ahmed + Lahore |
+| `دل کا ڈاکٹر پشاور` | Cardiologist + Peshawar |
+
+Kaise kaam karta hai (`backend/app/Services/SmartSearchService.php`):
+- Query normalize hoti hai: English chote bare haroof ek jaisay, Urdu
+  digits (۱۰۰۰) English digits mein, Arabic/Urdu haroof ke farq
+  (ي/ی, ك/ک, ه/ہ) khatam, harakat aur nishan saaf.
+- Specialization, city aur province alias tables se pehchane jate hain,
+  lambe phrase pehle match hotay hain (`naak kaan gala` = ENT,
+  `dil` = Cardiologist, `zanana` = Gynecologist, `aankh` = Eye,
+  `dant wala` = Dentist, `Pishawar`/`پشاور` = Peshawar).
+  Seeder mein 201 specialization alias aur 53 city alias hain, naye
+  alias Super Admin panel ke catalog se kabhi bhi add ho sakte hain.
+- Noise words (`ka`, `ki`, `in`, `mein`, `dr`, `doctor`, `specialist`,
+  `کا`, `میں`, `ڈاکٹر` waghera) hat jate hain, baaki lafz doctor ka
+  naam samjha jata hai. Naam English aur Urdu dono par milta hai aur
+  aam spelling farq chalta hai (Ahmed/Ahmad/احمد ek hi doctor).
+- Doctor ka `search_text` registration aur profile edit par naam,
+  specialization aur city ke tamam alias ke sath normalized banta hai.
+- Jawab mein `interpreted` maloomat aati hai (specialization, city,
+  province, naam) jis se frontend chips dikhata hai, chip hatane par
+  woh hissa search se nikal jata hai.
+- Sakht match na mile to naram tareeqa: pehle city hata kar
+  specialization ke doctors, phir specialization hata kar city ke
+  doctors. Jawab mein `similar_results: true` aata hai aur frontend
+  saaf batata hai ke exact doctor nahi mila, ye qareebi results hain.
+  Ghair public doctor search mein kabhi nahi aata.
+- Har search `search_logs` mein save hoti hai (query, pehchani
+  maloomat, results count). Admin panel mein **Search Logs** page hai
+  jahan zero-result searches alag dekh sakte hain aur wahan se catalog
+  mein naye alias add karne ka link milta hai.
+
+| Method | Endpoint | Kaam |
+|---|---|---|
+| GET | `/api/v1/doctors?q=...` | Smart search, Phase 6 filters/sort ke sath, `interpreted` aur `similar_results` jawab mein |
+| GET | `/api/v1/search/suggestions?q=...` | Autocomplete: specialization, city, public doctor naam (max 10) |
+| GET | `/api/v1/admin/search-logs?zero_only=1` | Admin search logs, summary aur top zero-result searches |
+
+Search aur suggestions dono par rate limit lagi hai. Frontend par home
+aur listing search box mein likhte hi suggestions aate hain (keyboard
+up/down/enter ke sath), search URL mein rehti hai taake share aur back
+button chale, aur zero result par spelling/city badalne ka mashwara aur
+mashhoor searches ke button aate hain.
+

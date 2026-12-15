@@ -15,6 +15,7 @@ import {
 import {
   AdminCatalogPage, AdminDashboardPage, AdminDoctorDetailPage, AdminDoctorsPage,
   AdminLoginPage, AdminNotificationsPage, AdminPaymentsPage, AdminReviewsPage,
+  AdminSearchLogsPage,
   AdminSettingsPage, AdminUsersPage,
 } from './pages/admin/AdminPages'
 import {
@@ -141,6 +142,7 @@ export default function App() {
         <Route path="/admin/users" element={<ProtectedRoute role="admin"><AdminUsersPage /></ProtectedRoute>} />
         <Route path="/admin/reviews" element={<ProtectedRoute role="admin"><AdminReviewsPage /></ProtectedRoute>} />
         <Route path="/admin/notifications" element={<ProtectedRoute role="admin"><AdminNotificationsPage /></ProtectedRoute>} />
+        <Route path="/admin/search-logs" element={<ProtectedRoute role="admin"><AdminSearchLogsPage /></ProtectedRoute>} />
         <Route path="/admin/catalog" element={<ProtectedRoute role="admin"><AdminCatalogPage /></ProtectedRoute>} />
         <Route path="/admin/settings" element={<ProtectedRoute role="admin"><AdminSettingsPage /></ProtectedRoute>} />
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -123,3 +123,16 @@ html[dir="rtl"] body{font-family:"Noto Nastaliq Urdu",system-ui,sans-serif;line-
   .home-chip{transition:none}.home-chip:hover{transform:none}
   .skeleton{animation:none}
 }
+.search-box-wrap{position:relative;max-width:720px;margin:0 auto}
+.hero .search-box-wrap .search-box{margin:0 auto}
+.search-box-wrap .search-suggestions{position:absolute;inset-inline:0;top:calc(100% + .35rem);z-index:30;background:#fff;border:1px solid #cfe3e1;border-radius:1rem;box-shadow:0 14px 34px rgba(18,50,74,.16);list-style:none;margin:0;padding:.35rem;text-align:start;max-height:320px;overflow:auto}
+.search-suggestions li{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.55rem .75rem;border-radius:.7rem;cursor:pointer;color:var(--navy)}
+.search-suggestions li.active{background:var(--mint)}
+.search-suggestion-main{display:flex;flex-direction:column;min-width:0}
+.search-suggestion-main small{color:#40606f}
+.suggestion-type-badge{background:var(--mint);color:var(--teal-dark);border:1px solid #cfe3e1;flex:0 0 auto}
+.filters-panel .search-box-wrap{max-width:none;margin:0}
+.interpreted-chips{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-bottom:1rem}
+.interpreted-chip{display:inline-flex;align-items:center;gap:.4rem;background:var(--mint);border:1px solid #9fd3cf;color:var(--navy);border-radius:999px;padding:.3rem .45rem .3rem .8rem;font-weight:700}
+[dir="rtl"] .interpreted-chip{padding:.3rem .8rem .3rem .45rem}
+.interpreted-chip button{border:0;background:#fff;color:var(--teal-dark);width:1.35rem;height:1.35rem;border-radius:50%;line-height:1;font-weight:800}

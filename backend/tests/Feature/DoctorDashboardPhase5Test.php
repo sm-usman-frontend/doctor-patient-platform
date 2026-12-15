@@ -126,7 +126,7 @@ class DoctorDashboardPhase5Test extends TestCase
         $doctor->refresh();
         $this->assertSame('Dr Ahmed Raza Updated', $doctor->name);
         $this->assertSame('dr-ahmed-raza-updated-'.$doctor->id, $doctor->slug);
-        $this->assertStringContainsString('Dil ka doctor', $doctor->search_text);
+        $this->assertStringContainsString('dil ka doctor', $doctor->search_text);
         $this->assertSame('03219876543', $doctor->user->phone);
         $this->assertSame('doctor', $doctor->user->role);
         // Doosre doctor ka data bilkul nahi badla.

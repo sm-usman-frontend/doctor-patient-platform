@@ -14,6 +14,7 @@ use App\Models\Doctor;
 use App\Models\DoctorMessage;
 use App\Models\RegistrationPayment;
 use App\Models\Review;
+use App\Models\SearchLog;
 use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -463,6 +464,66 @@ class AdminController extends Controller
             AdminAuditLog::query()->with('admin:id,name,email')->latest()->paginate($data['per_page'] ?? 20),
             'Admin audit logs.'
         );
+    }
+
+    /**
+     * Smart search ke logs. Zero-result searches khaas taur par nazar
+     * aayein taake admin un lafzon ke naye alias catalog se add kar sakay.
+     */
+    public function searchLogs(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'zero_only' => ['nullable', 'boolean'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
+
+        $query = SearchLog::query()
+            ->with([
+                'specialization:id,name_en,name_ur',
+                'city:id,name_en,name_ur',
+                'province:id,name_en,name_ur',
+            ])
+            ->latest();
+        if (! empty($data['zero_only'])) {
+            $query->where('results_count', 0);
+        }
+
+        $logs = $query->paginate($data['per_page'] ?? 20);
+        $logs->getCollection()->transform(fn (SearchLog $log) => [
+            'id' => $log->id,
+            'query' => $log->query,
+            'normalized_query' => $log->normalized_query,
+            'results_count' => $log->results_count,
+            'similar_results' => (bool) $log->similar_results,
+            'locale' => $log->locale,
+            'specialization' => $log->specialization?->name_en,
+            'specialization_ur' => $log->specialization?->name_ur,
+            'city' => $log->city?->name_en,
+            'city_ur' => $log->city?->name_ur,
+            'province' => $log->province?->name_en,
+            'province_ur' => $log->province?->name_ur,
+            'name_query' => $log->name_query,
+            'created_at' => $log->created_at?->toISOString(),
+        ]);
+
+        $topZero = SearchLog::query()
+            ->where('results_count', 0)
+            ->selectRaw('query, COUNT(*) as searches')
+            ->groupBy('query')
+            ->orderByDesc('searches')
+            ->limit(10)
+            ->get()
+            ->map(fn ($row) => ['query' => $row->query, 'searches' => (int) $row->searches])
+            ->values();
+
+        return $this->success([
+            'logs' => $logs,
+            'summary' => [
+                'total' => SearchLog::count(),
+                'zero_results' => SearchLog::where('results_count', 0)->count(),
+                'top_zero_queries' => $topZero,
+            ],
+        ], 'Search logs.');
     }
 
     private function doctorSummary(Doctor $doctor): array
