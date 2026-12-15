@@ -33,7 +33,9 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // serve band hai: warna Laravel ki signed /storage route
+            // public media fallback route se pehle aa kar 403 deti hai.
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],

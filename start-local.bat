@@ -71,6 +71,13 @@ call php artisan config:clear
 call php artisan db:seed --class=SuperAdminSeeder --force
 popd
 
+rem --- Media link: image/video profile par dikhne ke liye ---
+rem Windows par symlink fail ho jaye to bhi koi baat nahi, backend ka
+rem fallback route /storage/... se file de deta hai.
+pushd backend
+call php artisan storage:link >nul 2>nul
+popd
+
 rem --- Frontend pehli dafa setup ---
 if not exist "frontend\node_modules" (
     echo [4/5] Frontend packages install ho rahe hain, pehli dafa waqt lagega...

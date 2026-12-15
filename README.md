@@ -35,6 +35,13 @@ poochega, `admin@test.com` ka account database mein bana/update karke
 khud verify karega aur "Admin login tayyar hai: admin@test.com" likh
 kar dikhayega.
 
+Doctor ki image/video profile par dikhne ke liye `start-local.bat` har
+dafa `php artisan storage:link` chalane ki koshish karta hai. Windows
+par symlink na banay to bhi koi masla nahi: backend ka mehfooz fallback
+route `/storage/...` se sirf public media (doctor/clinic image aur
+video) serve kar deta hai. Private payment screenshot is route se kabhi
+nahi milta, woh sirf Super Admin ko authenticated route se milta hai.
+
 ## Backend chalana
 Zaroori: PHP 8.2 ya zyada, Composer, MySQL 8 (ya local test ke liye SQLite).
 

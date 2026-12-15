@@ -169,7 +169,12 @@ class DoctorRegistrationService
             $file->getMimeType(), $file->getClientOriginalExtension()
         );
         $path = trim($folder, '/').'/'.Str::random(48).'.'.$extension;
-        Storage::disk('public')->putFileAs(dirname($path), $file, basename($path));
+        $saved = Storage::disk('public')->putFileAs(dirname($path), $file, basename($path));
+        if ($saved === false || ! Storage::disk('public')->exists($path)
+            || Storage::disk('public')->size($path) === 0) {
+            Storage::disk('public')->delete($path);
+            throw new \RuntimeException('Video could not be saved. Please try again.');
+        }
         $stored[] = ['public', $path];
 
         return $path;

@@ -227,7 +227,14 @@ class DoctorController extends Controller
         if ($type === 'clinic_video') {
             $extension = MediaTypes::videoExtension($file->getMimeType(), $file->getClientOriginalExtension());
             $newPath = $folder.'/'.Str::random(48).'.'.$extension;
-            Storage::disk('public')->putFileAs($folder, $file, basename($newPath));
+            $saved = Storage::disk('public')->putFileAs($folder, $file, basename($newPath));
+            if ($saved === false || ! Storage::disk('public')->exists($newPath)
+                || Storage::disk('public')->size($newPath) === 0) {
+                Storage::disk('public')->delete($newPath);
+                throw ValidationException::withMessages([
+                    'file' => ['Video could not be saved. Please try again.'],
+                ]);
+            }
         } else {
             $newPath = $images->store($file, 'public', $folder);
         }

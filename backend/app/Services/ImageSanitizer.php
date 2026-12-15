@@ -39,8 +39,12 @@ class ImageSanitizer
         $extension = MediaTypes::imageExtension($file->getMimeType(), $file->getClientOriginalExtension());
         $path = trim($folder, '/').'/'.Str::random(48).'.'.$extension;
 
-        if (! Storage::disk($disk)->put($path, $contents)) {
-            throw new RuntimeException('Image could not be saved.');
+        $storage = Storage::disk($disk);
+        if (! $storage->put($path, $contents)
+            || ! $storage->exists($path)
+            || $storage->size($path) === 0) {
+            $storage->delete($path);
+            throw new RuntimeException('Image could not be saved. Please try again.');
         }
 
         return $path;
