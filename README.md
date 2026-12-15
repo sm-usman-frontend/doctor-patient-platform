@@ -57,6 +57,31 @@ App Password bananay ke steps:
 6. Jo 16 harf ka App Password mile, woh `setup-email.bat` mein likhein
 
 App Password sirf apne computer ki `backend/.env` mein rehta hai.
+
+Email setting check karne ke liye `check-email.bat` chalain. Ye mailer,
+host, bhejne wali email aur password set hai ya nahi (password khud
+kabhi nahi dikhata) saaf dikhata hai, aur pooch kar kisi bhi address
+par professional test email bhejta hai. Agar setting `log` par ho to
+ye saaf likhta hai ke email Gmail par nahi jayegi, pehle
+`setup-email.bat` chalain.
+
+**Saaf sach:** localhost se Gmail SMTP par bheji gayi email ke
+Inbox/All Mail mein janay aur Spam/Junk mein na janay ki guarantee
+koi nahi de sakta. Gmail apne filter se faisla karta hai. Tamam
+emails professional template (HTML aur plain-text dono, saaf subject,
+bhejne walay ka naam Doctor-Patient Platform) se jati hain, lekin
+asal professional delivery live domain par hoti hai:
+
+1. Apna domain lein, masalan `doctorpatient.pk`
+2. Bhejne wali email domain ki rakhein, masalan `noreply@doctorpatient.pk`
+3. Resend, Brevo ya Mailgun jaisi email service lein aur us ki SMTP
+   setting production `.env` mein lagain
+4. Domain par service ke diye gaye **SPF**, **DKIM** aur **DMARC**
+   DNS records lagain, is se Gmail ko tasdeeq hoti hai ke email asal
+   website se aayi hai aur Inbox mein janay ke imkaan bohat barh jate hain
+5. Localhost par Gmail App Password sirf test ke liye hai, live
+   website par domain wali email service hi istemal karein
+
 Usay chat, code ya GitHub par kabhi mat bhejein. Password reset email
 na mile to Inbox ke sath Spam/Junk folder bhi check karein. Local log
 driver par reset link `backend/storage/logs/laravel.log` mein saaf

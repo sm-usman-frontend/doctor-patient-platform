@@ -69,7 +69,7 @@ pushd backend
 call php artisan config:clear
 if errorlevel 1 goto :failpop
 echo Test email bhej raha hun, thora intezar karo...
-call php -r "require 'vendor/autoload.php'; $app=require 'bootstrap/app.php'; $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); try { Illuminate\Support\Facades\Mail::raw('Ye Doctor-Patient Platform ki test email hai. Email setting sahi kaam kar rahi hai, ab password reset email bhi asal Gmail par jayegi.', function ($message) { $message->to(config('mail.from.address'))->subject('Doctor-Patient Platform test email'); }); echo 'TEST_EMAIL_OK'.PHP_EOL; } catch (Throwable $e) { fwrite(STDERR, 'TEST_EMAIL_FAIL: '.$e->getMessage().PHP_EOL); exit(1); }"
+call php -r "require 'vendor/autoload.php'; $app=require 'bootstrap/app.php'; $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); try { Illuminate\Support\Facades\Mail::to(config('mail.from.address'))->send(new App\Mail\TestEmailMail()); echo 'TEST_EMAIL_OK'.PHP_EOL; } catch (Throwable $e) { fwrite(STDERR, 'TEST_EMAIL_FAIL: '.$e->getMessage().PHP_EOL); exit(1); }"
 if errorlevel 1 goto :mailfail
 popd
 

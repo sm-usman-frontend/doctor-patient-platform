@@ -65,6 +65,19 @@ Har step mukammal honay par `[ ]` ko `[x]` kar dein.
       naya app password banayein -> 16 harf ka password
       `setup-email.bat` mein likhein. App Password sirf apne computer
       ki `.env` mein rahe, chat/code/GitHub par kabhi na jaye
+- [ ] Email setting check karne ke liye `check-email.bat` chalain: ye
+      mailer, host, bhejne wali email aur password set hai ya nahi
+      (password khud kabhi nahi dikhata) dikhata hai aur pooch kar
+      test email bhejta hai. Setting `log` par ho to email Gmail par
+      nahi jayegi, pehle `setup-email.bat` chalain
+- [ ] **Professional delivery (Inbox ke liye lazmi):** localhost se
+      Gmail SMTP par Inbox ki guarantee koi nahi de sakta, Gmail
+      App Password sirf local test ke liye hai. Live website par:
+      apna domain lein, bhejne wali email `noreply@aapkadomain` rakhein,
+      Resend/Brevo/Mailgun jaisi email service ki SMTP setting
+      production `.env` mein lagain, aur domain par us service ke
+      diye gaye **SPF**, **DKIM** aur **DMARC** DNS records lazmi
+      lagain. Is tasdeeq ke baghair email Spam/Junk mein ja sakti hai
 - [ ] Production par asal SMTP `.env` mein lagayein (domain wali email
       ya mail service behtar hai; Gmail App Password sirf local test
       ke liye rakhein)
