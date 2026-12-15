@@ -56,8 +56,9 @@ class DoctorRegistrationService
 
                 // List se select ya apni marzi ka custom naam, dono chalte hain.
                 $specialization = $this->catalog->resolveSpecialization(
-                    isset($data['specialization_id']) ? (int) $data['specialization_id'] : null,
-                    $data['custom_specialization'] ?? null,
+                    empty($data['specialization_name']) && isset($data['specialization_id'])
+                        ? (int) $data['specialization_id'] : null,
+                    $data['specialization_name'] ?? $data['custom_specialization'] ?? null,
                 );
                 $city = $this->catalog->resolveCity(
                     isset($data['city_id']) ? (int) $data['city_id'] : null,

@@ -608,3 +608,30 @@ Hacker ki localhost testing ke baad ye tabdeeliyan hui hain:
   Asal Play/App Store link abhi nahi hain, is liye store ke liye
   "coming soon" saaf likha hai, koi fake link nahi. App ke andar
   banner chhupa rehta hai.
+
+## Localhost feedback round 2 (16 December 2026)
+
+- **GD na ho to bhi image upload:** kuch XAMPP installs mein PHP ki GD
+  extension band hoti hai, jis se
+  `Call to undefined function App\Services\imagecreatefromjpeg()`
+  error aata tha. Ab tamam GD functions check karke use hote hain:
+  GD na ho to image asal file ki surat mein randomized naam se save
+  ho jati hai, upload kabhi crash nahi hota. EXIF/GPS stripping sirf
+  GD honay par hoti hai, is liye production server par GD on rakhna
+  behtar hai.
+- **File remove button:** doctor registration ke tamam file fields
+  (profile picture, clinic image, clinic video, payment screenshot),
+  doctor media edit aur resubscription screenshot par preview ke sath
+  saaf **✕ Remove file** button hai. Dabane se file clear ho jati hai
+  aur dobara select kar sakte hain.
+- **Nayi splash animation:** dil ki dharkan wali ECG line chalti hai,
+  logo heartbeat ki tarah pulse karta hai, peeche rangon ke halke
+  gole tairte hain aur naam ke harf ek ek karke aate hain.
+  Patient/Doctor button aur Skip waisa hi hai, takreeban 1.8 second,
+  reduced-motion par splash nahi aata.
+- **Specialization typeahead:** ab "Other" select karne ki zaroorat
+  nahi. Doctor specialization likhna shuru kare to milti julti
+  specializations suggestions mein aati hain, aur jo naam woh likhe
+  wohi accept ho jata hai (`specialization_name`), chahe list mein
+  ho ya na ho. Registration aur profile edit dono par. Purana
+  `specialization_id` aur `custom_specialization` bhi chalta hai.

@@ -5,6 +5,7 @@ import api, { extractErrors } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import FormField, { FormAlert } from '../components/FormField'
 import CityTypeahead from '../components/CityTypeahead'
+import SpecializationTypeahead from '../components/SpecializationTypeahead'
 import PaymentAccountBox from '../components/PaymentAccountBox'
 import {
   IMAGE_ACCEPT, VIDEO_ACCEPT, isImageFile, isVideoFile,
@@ -19,7 +20,7 @@ const DAY_KEYS = [
 const STEP_KEYS = ['stepAccount', 'stepProfile', 'stepClinic', 'stepPayment', 'stepSubmit']
 const FIELD_STEP = {
   name: 0, email: 0, phone: 0, password: 0, password_confirmation: 0,
-  profile_picture: 1, name_ur: 1, specialization_id: 1, custom_specialization: 1, qualifications: 1,
+  profile_picture: 1, name_ur: 1, specialization_id: 1, custom_specialization: 1, specialization_name: 1, qualifications: 1,
   pmdc_number: 1, experience_years: 1, about: 1, about_ur: 1,
   clinic_name: 2, address: 2, province_id: 2, city_id: 2, city_name: 2, fee: 2,
   consultation_in_clinic: 2, consultation_online: 2, availability: 2,
@@ -37,7 +38,7 @@ export default function RegisterDoctorPage() {
   const [lookupsLoading, setLookupsLoading] = useState(true)
   const [form, setForm] = useState({
     name: '', email: '', phone: '', password: '', password_confirmation: '',
-    name_ur: '', specialization_id: '', custom_specialization: '', qualifications: '', pmdc_number: '',
+    name_ur: '', specialization_id: '', specialization_name: '', qualifications: '', pmdc_number: '',
     experience_years: '', about: '', about_ur: '',
     clinic_name: '', address: '', province_id: '', city_id: '', city_name: '', fee: '',
     consultation_in_clinic: true, consultation_online: false,
@@ -50,6 +51,7 @@ export default function RegisterDoctorPage() {
     profile_picture: null, clinic_image: null, clinic_video: null, payment_screenshot: null,
   })
   const [previews, setPreviews] = useState({})
+  const [fileKeys, setFileKeys] = useState({})
   const previewsRef = useRef({})
   const [errors, setErrors] = useState({})
   const [message, setMessage] = useState('')
@@ -129,6 +131,14 @@ export default function RegisterDoctorPage() {
     video.src = url
   }
 
+  const removeFile = (field) => {
+    if (previews[field]) URL.revokeObjectURL(previews[field])
+    setPreviews((current) => ({ ...current, [field]: '' }))
+    setFiles((current) => ({ ...current, [field]: null }))
+    setFileKeys((current) => ({ ...current, [field]: (current[field] || 0) + 1 }))
+    setFieldError(field, '')
+  }
+
   const updateDay = (day, patch) => {
     setDays((current) => current.map((item) => (item.day === day ? { ...item, ...patch } : item)))
   }
@@ -157,8 +167,7 @@ export default function RegisterDoctorPage() {
       }
     }
     if (which === 1) {
-      if (form.specialization_id === 'other') required('custom_specialization')
-      else required('specialization_id')
+      required('specialization_name')
       required('qualifications')
       required('experience_years'); required('about')
       if (form.about.length > 1000) next.about = [t('errAboutLong')]
@@ -231,9 +240,11 @@ export default function RegisterDoctorPage() {
       fields.forEach((field) => {
         if (form[field] !== '' && form[field] !== null) payload.append(field, form[field])
       })
-      if (form.specialization_id === 'other') {
-        payload.append('custom_specialization', form.custom_specialization.trim())
-      } else if (form.specialization_id) {
+      // Likha hua naam hi jata hai, suggestion select ki ho to id bhi.
+      if (form.specialization_name.trim()) {
+        payload.append('specialization_name', form.specialization_name.trim())
+      }
+      if (form.specialization_id) {
         payload.append('specialization_id', form.specialization_id)
       }
       if (form.city_id) payload.append('city_id', form.city_id)
@@ -263,27 +274,44 @@ export default function RegisterDoctorPage() {
     }
   }
 
-  const fileInput = (field, labelText, accept, onChange) => (
-    <FormField id={field} label={labelText} error={errors[field]}>
-      <input id={field} type="file" accept={accept} className="form-control" onChange={onChange} />
-      {previews[field] && accept.includes('image') && files[field]
-        && browserCanShowImage(files[field].name) && (
-        <img src={previews[field]} alt="" className="upload-preview" />
-      )}
-      {previews[field] && accept.includes('video') && files[field]
-        && browserCanPlayVideo(files[field].name) && (
-        // eslint-disable-next-line jsx-a11y/media-has-caption
-        <video src={previews[field]} className="upload-preview" controls muted playsInline />
-      )}
-      {files[field] && <small className="text-muted d-block mt-1">{files[field].name}</small>}
-    </FormField>
-  )
+  const fileInput = (field, labelText, accept, onChange) => {
+    const showImage = previews[field] && accept.includes('image') && files[field]
+      && browserCanShowImage(files[field].name)
+    const showVideo = previews[field] && accept.includes('video') && files[field]
+      && browserCanPlayVideo(files[field].name)
+    return (
+      <FormField id={field} label={labelText} error={errors[field]}>
+        <input key={fileKeys[field] || 0} id={field} type="file" accept={accept}
+          className="form-control" onChange={onChange} />
+        {(showImage || showVideo) && (
+          <span className="file-preview-wrap">
+            {showImage && <img src={previews[field]} alt="" className="upload-preview" />}
+            {showVideo && (
+              // eslint-disable-next-line jsx-a11y/media-has-caption
+              <video src={previews[field]} className="upload-preview" controls muted playsInline />
+            )}
+            <button type="button" className="file-remove-btn" onClick={() => removeFile(field)}
+              aria-label={`${t('removeFile')}: ${labelText}`}>
+              <span aria-hidden="true">✕</span> {t('removeFile')}
+            </button>
+          </span>
+        )}
+        {files[field] && (
+          <small className="text-muted d-block mt-1">{files[field].name}</small>
+        )}
+        {files[field] && !showImage && !showVideo && (
+          <span className="file-remove-row d-block">
+            <button type="button" className="file-remove-btn" onClick={() => removeFile(field)}
+              aria-label={`${t('removeFile')}: ${labelText}`}>
+              <span aria-hidden="true">✕</span> {t('removeFile')}
+            </button>
+          </span>
+        )}
+      </FormField>
+    )
+  }
 
-  const specializationName = form.specialization_id === 'other'
-    ? form.custom_specialization
-    : label(lookups.specializations.find(
-      (item) => String(item.id) === String(form.specialization_id),
-    ))
+  const specializationName = form.specialization_name
   const cityName = form.city_name
 
   return (
@@ -350,24 +378,20 @@ export default function RegisterDoctorPage() {
                     </FormField>
                   </div>
                   <div className="col-md-6">
-                    <FormField id="specialization_id" label={t('specialization')} error={errors.specialization_id}>
-                      <select id="specialization_id" className="form-select"
-                        value={form.specialization_id} onChange={update('specialization_id')} required>
-                        <option value="">{t('selectSpecialization')}</option>
-                        {lookups.specializations.map((item) => (
-                          <option key={item.id} value={item.id}>{label(item)}</option>
-                        ))}
-                        <option value="other">{t('otherSpecialization')}</option>
-                      </select>
+                    <FormField id="specialization_name" label={t('specialization')}
+                      error={errors.specialization_name || errors.specialization_id}>
+                      <SpecializationTypeahead
+                        id="specialization_name"
+                        options={lookups.specializations}
+                        value={form.specialization_id}
+                        text={form.specialization_name}
+                        onSelect={(item, typed) => setForm((current) => ({
+                          ...current,
+                          specialization_id: item ? item.id : '',
+                          specialization_name: typed,
+                        }))}
+                      />
                     </FormField>
-                    {form.specialization_id === 'other' && (
-                      <FormField id="custom_specialization" label={t('customSpecialization')}
-                        error={errors.custom_specialization}>
-                        <input id="custom_specialization" className="form-control"
-                          placeholder={t('customSpecializationPlaceholder')}
-                          value={form.custom_specialization} onChange={update('custom_specialization')} required />
-                      </FormField>
-                    )}
                   </div>
                   <div className="col-md-6">
                     <FormField id="qualifications" label={t('qualifications')} error={errors.qualifications}>

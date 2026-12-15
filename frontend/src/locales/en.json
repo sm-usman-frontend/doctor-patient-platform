@@ -481,5 +481,8 @@
   "appInstalled": "App is already installed on this device.",
   "storeComingSoon": "Google Play / App Store apps coming soon.",
   "openFile": "Open / download file",
-  "mediaNotPlayable": "This file format cannot be played in the browser. Use the link to open or download it."
+  "mediaNotPlayable": "This file format cannot be played in the browser. Use the link to open or download it.",
+  "removeFile": "Remove file",
+  "specializationTypePlaceholder": "Type your specialization, e.g. Cardiologist",
+  "specializationCustomHint": "You can write any specialization name, even if it is not in the suggestions."
 }

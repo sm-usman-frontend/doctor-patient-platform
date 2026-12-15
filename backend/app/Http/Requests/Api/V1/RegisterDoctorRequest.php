@@ -36,7 +36,7 @@ class RegisterDoctorRequest extends ApiFormRequest
         }
 
         // Khali optional fields null kar do taake validation saaf rahe.
-        foreach (['name_ur', 'pmdc_number', 'clinic_name', 'fee', 'about_ur', 'payment_method', 'city_name', 'custom_specialization', 'specialization_id', 'city_id'] as $field) {
+        foreach (['name_ur', 'pmdc_number', 'clinic_name', 'fee', 'about_ur', 'payment_method', 'city_name', 'custom_specialization', 'specialization_name', 'specialization_id', 'city_id'] as $field) {
             if ($this->input($field) === '') {
                 $merge[$field] = null;
             }
@@ -59,8 +59,11 @@ class RegisterDoctorRequest extends ApiFormRequest
             'password' => $this->passwordRules(),
             'password_confirmation' => ['required', 'string'],
             'preferred_locale' => ['nullable', 'in:en,ur'],
-            'specialization_id' => ['nullable', 'integer', 'exists:specializations,id', 'required_without:custom_specialization'],
-            'custom_specialization' => ['nullable', 'string', 'max:100', 'required_without:specialization_id'],
+            // Typeahead se likha hua naam (specialization_name) sab se
+            // asan tareeqa hai, puranay id/custom bhi chalte hain.
+            'specialization_id' => ['nullable', 'integer', 'exists:specializations,id', 'required_without_all:custom_specialization,specialization_name'],
+            'custom_specialization' => ['nullable', 'string', 'max:100', 'required_without_all:specialization_id,specialization_name'],
+            'specialization_name' => ['nullable', 'string', 'max:100', 'required_without_all:specialization_id,custom_specialization'],
             'qualifications' => ['required', 'string', 'max:255'],
             'pmdc_number' => ['nullable', 'string', 'max:50'],
             'experience_years' => ['required', 'integer', 'min:0', 'max:70'],

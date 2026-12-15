@@ -449,3 +449,55 @@ a{color:var(--teal-dark)}
 /* Payment account box copy rows */
 .payment-account-row{display:flex;align-items:center;justify-content:space-between;gap:.8rem;
   flex-wrap:wrap;padding:.3rem 0}
+
+/* ---------- File remove button ---------- */
+.file-preview-wrap{position:relative;display:inline-block;margin-top:.6rem;max-width:100%}
+.file-preview-wrap .upload-preview{margin-top:0}
+.file-remove-btn{position:absolute;top:.35rem;inset-inline-end:.35rem;z-index:2;
+  min-width:44px;min-height:44px;padding:.35rem .7rem;border-radius:999px;
+  border:1px solid rgba(0,0,0,.15);background:rgba(255,255,255,.95);color:#b42318;
+  font-weight:800;font-size:.85rem;display:inline-flex;align-items:center;gap:.3rem;
+  box-shadow:0 4px 14px rgba(0,0,0,.18);cursor:pointer}
+.file-remove-btn:hover,.file-remove-btn:focus{background:#fff;color:#912018}
+.file-remove-row{margin-top:.5rem}
+.file-remove-row .file-remove-btn{position:static}
+
+/* ---------- Splash: dil ki dharkan (ECG) animation ---------- */
+.splash{overflow:hidden}
+.splash-orb{position:absolute;border-radius:50%;filter:blur(2px);opacity:.5;
+  background:radial-gradient(circle at 35% 35%,rgba(255,255,255,.85),rgba(255,255,255,0) 70%);
+  animation:splash-float 3.2s ease-in-out infinite;pointer-events:none}
+.splash-orb-1{width:11rem;height:11rem;top:-3rem;inset-inline-start:-3rem}
+.splash-orb-2{width:8rem;height:8rem;bottom:6%;inset-inline-end:-2rem;animation-delay:.7s;
+  background:radial-gradient(circle at 35% 35%,rgba(244,162,97,.9),rgba(244,162,97,0) 70%)}
+.splash-orb-3{width:5rem;height:5rem;top:16%;inset-inline-end:12%;animation-delay:1.3s}
+.splash-inner{position:relative;z-index:1}
+.splash-logo-wrap{position:relative;width:7.5rem;height:7.5rem;margin:0 auto .4rem}
+.splash-logo-wrap::before,.splash-logo-wrap::after{content:"";position:absolute;inset:0;
+  border-radius:50%;border:2px solid rgba(255,255,255,.55);
+  animation:splash-ring 1.8s ease-out infinite}
+.splash-logo-wrap::after{animation-delay:.9s}
+.splash-logo{width:7.5rem;height:7.5rem;margin:0;
+  animation:splash-heartbeat 1.8s ease-in-out infinite}
+.splash-ecg{display:block;width:min(19rem,80vw);height:3rem;margin:.2rem auto .6rem}
+.splash-ecg polyline{fill:none;stroke:#ffd9a8;stroke-width:3;stroke-linecap:round;
+  stroke-linejoin:round;stroke-dasharray:340;stroke-dashoffset:340;
+  filter:drop-shadow(0 0 6px rgba(244,162,97,.85));
+  animation:splash-ecg-draw 1.8s ease-in-out infinite}
+.splash-title span{display:inline-block;opacity:0;transform:translateY(12px);
+  animation:splash-letter .45s ease forwards}
+.splash p{animation:splash-rise .6s ease .55s both}
+.splash-actions{animation:splash-rise .6s ease .75s both}
+@keyframes splash-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-16px)}}
+@keyframes splash-ring{0%{transform:scale(.82);opacity:.8}100%{transform:scale(1.45);opacity:0}}
+@keyframes splash-heartbeat{0%,100%{transform:scale(1)}12%{transform:scale(1.09)}
+  24%{transform:scale(1)}36%{transform:scale(1.06)}48%{transform:scale(1)}}
+@keyframes splash-ecg-draw{0%{stroke-dashoffset:340}55%{stroke-dashoffset:0}
+  100%{stroke-dashoffset:-340}}
+@keyframes splash-letter{to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){
+  .splash-orb,.splash-logo,.splash-logo-wrap::before,.splash-logo-wrap::after,
+  .splash-ecg polyline,.splash-title span,.splash p,.splash-actions{animation:none}
+  .splash-title span{opacity:1;transform:none}
+  .splash-ecg polyline{stroke-dashoffset:0}
+}

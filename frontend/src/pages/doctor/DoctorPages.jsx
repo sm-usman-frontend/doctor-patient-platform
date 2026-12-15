@@ -5,6 +5,7 @@ import api, { extractErrors } from '../../api/client'
 import FormField, { FormAlert } from '../../components/FormField'
 import DeleteAccountCard from '../../components/DeleteAccountCard'
 import CityTypeahead from '../../components/CityTypeahead'
+import SpecializationTypeahead from '../../components/SpecializationTypeahead'
 import PaymentAccountBox from '../../components/PaymentAccountBox'
 import {
   IMAGE_ACCEPT, VIDEO_ACCEPT, isImageFile, isVideoFile,
@@ -292,9 +293,8 @@ export function DoctorProfilePage() {
     try {
       const payload = {
         name: values.name, name_ur: values.name_ur || null, phone: values.phone,
-        specialization_id: values.specialization_id === 'other' ? null : Number(values.specialization_id),
-        custom_specialization: values.specialization_id === 'other'
-          ? (values.custom_specialization || '').trim() : null,
+        specialization_id: values.specialization_id ? Number(values.specialization_id) : null,
+        specialization_name: (values.specialization_name ?? values.specialization ?? '').trim() || null,
         qualifications: values.qualifications,
         pmdc_number: values.pmdc_number || null, experience_years: Number(values.experience_years),
         clinic_name: values.clinic_name || null, address: values.address,
@@ -307,7 +307,7 @@ export function DoctorProfilePage() {
         consultation_online: Boolean(values.consultation_online),
       }
       const response = await api.put('/doctor/profile', payload)
-      setForm({ ...response.data.data, city_name: response.data.data.city })
+      setForm({ ...response.data.data, city_name: response.data.data.city, specialization_name: response.data.data.specialization })
       setNotice(t('profileSaved'))
     } catch (err) {
       const extracted = extractErrors(err, t('genericError'))
@@ -343,24 +343,20 @@ export function DoctorProfilePage() {
             </FormField>
           </div>
           <div className="col-md-6">
-            <FormField id="doc-spec" label={t('specialization')} error={errors.specialization_id}>
-              <select id="doc-spec" className="form-select" value={values.specialization_id || ''}
-                onChange={update('specialization_id')} required>
-                {(lookups.data?.specializations || []).map((item) => (
-                  <option key={item.id} value={item.id}>{label(item)}</option>
-                ))}
-                <option value="other">{t('otherSpecialization')}</option>
-              </select>
+            <FormField id="doc-spec" label={t('specialization')}
+              error={errors.specialization_name || errors.specialization_id}>
+              <SpecializationTypeahead
+                id="doc-spec"
+                options={lookups.data?.specializations || []}
+                value={values.specialization_id}
+                text={values.specialization_name ?? values.specialization ?? ''}
+                onSelect={(item, typed) => setForm({
+                  ...values,
+                  specialization_id: item ? item.id : '',
+                  specialization_name: typed,
+                })}
+              />
             </FormField>
-            {values.specialization_id === 'other' && (
-              <FormField id="doc-custom-spec" label={t('customSpecialization')}
-                error={errors.custom_specialization}>
-                <input id="doc-custom-spec" className="form-control"
-                  placeholder={t('customSpecializationPlaceholder')}
-                  value={values.custom_specialization || ''}
-                  onChange={update('custom_specialization')} required />
-              </FormField>
-            )}
           </div>
           <div className="col-md-6">
             <FormField id="doc-qual" label={t('qualifications')} error={errors.qualifications}>
@@ -549,6 +545,13 @@ function MediaCard({ type, labelKey, currentUrl, isVideo, maxMb, onChanged }) {
   const [message, setMessage] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
+  const [inputKey, setInputKey] = useState(0)
+
+  const clearSelected = () => {
+    if (preview) URL.revokeObjectURL(preview)
+    setFile(null); setPreview(''); setMessage('')
+    setInputKey((current) => current + 1)
+  }
 
   const choose = (event) => {
     const selected = event.target.files?.[0]
@@ -586,7 +589,7 @@ function MediaCard({ type, labelKey, currentUrl, isVideo, maxMb, onChanged }) {
       const payload = new FormData()
       payload.append('file', file)
       await api.post(`/doctor/media/${type}`, payload)
-      setFile(null); setPreview(''); setNotice(t('mediaSaved'))
+      clearSelected(); setNotice(t('mediaSaved'))
       onChanged()
     } catch (err) {
       const extracted = extractErrors(err, t('genericError'))
@@ -614,15 +617,44 @@ function MediaCard({ type, labelKey, currentUrl, isVideo, maxMb, onChanged }) {
         {notice && <div className="alert alert-success" role="status">{notice}</div>}
         {shown && (isVideo
           ? (browserCanPlayVideo(file?.name || currentUrl)
-            ? <video className="upload-preview" src={shown} controls preload="metadata" />
+            ? (
+              <span className="file-preview-wrap">
+                <video className="upload-preview" src={shown} controls preload="metadata" />
+                {file && (
+                  <button type="button" className="file-remove-btn" onClick={clearSelected}
+                    aria-label={`${t('removeFile')}: ${t(labelKey)}`}>
+                    <span aria-hidden="true">✕</span> {t('removeFile')}
+                  </button>
+                )}
+              </span>
+            )
             : <p><a href={shown} target="_blank" rel="noreferrer">{t('openFile')}</a>
               <small className="text-muted d-block">{t('mediaNotPlayable')}</small></p>)
           : (browserCanShowImage(file?.name || currentUrl)
-            ? <img className="upload-preview" src={shown} alt="" />
+            ? (
+              <span className="file-preview-wrap">
+                <img className="upload-preview" src={shown} alt="" />
+                {file && (
+                  <button type="button" className="file-remove-btn" onClick={clearSelected}
+                    aria-label={`${t('removeFile')}: ${t(labelKey)}`}>
+                    <span aria-hidden="true">✕</span> {t('removeFile')}
+                  </button>
+                )}
+              </span>
+            )
             : <p><a href={shown} target="_blank" rel="noreferrer">{t('openFile')}</a>
               <small className="text-muted d-block">{t('mediaNotPlayable')}</small></p>))}
         {file && <small className="text-muted d-block mt-1">{file.name}</small>}
-        <input type="file" className="form-control mt-2" aria-label={t(labelKey)}
+        {file && !(shown && (isVideo
+          ? browserCanPlayVideo(file.name) : browserCanShowImage(file.name))) && (
+          <span className="file-remove-row d-block">
+            <button type="button" className="file-remove-btn" onClick={clearSelected}
+              aria-label={`${t('removeFile')}: ${t(labelKey)}`}>
+              <span aria-hidden="true">✕</span> {t('removeFile')}
+            </button>
+          </span>
+        )}
+        <input key={inputKey} type="file" className="form-control mt-2" aria-label={t(labelKey)}
           accept={isVideo ? VIDEO_ACCEPT : IMAGE_ACCEPT} onChange={choose} />
         <div className="d-flex gap-2 mt-2">
           <button type="button" className="btn btn-teal btn-sm" disabled={busy || !file} onClick={upload}>
@@ -783,6 +815,7 @@ export function DoctorResubscriptionPage() {
   const [message, setMessage] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
+  const [inputKey, setInputKey] = useState(0)
 
   if (dashboard.loading || details.loading) {
     return <main className="container admin-page"><p>{t('loading')}</p></main>
@@ -792,6 +825,12 @@ export function DoctorResubscriptionPage() {
   const data = details.data
   const selected = data.methods.find((item) => item.key === method)
   const pending = data.pending_renewal
+
+  const clearSelected = () => {
+    if (preview) URL.revokeObjectURL(preview)
+    setFile(null); setPreview(''); setMessage('')
+    setInputKey((current) => current + 1)
+  }
 
   const choose = (event) => {
     const selectedFile = event.target.files?.[0]
@@ -861,13 +900,27 @@ export function DoctorResubscriptionPage() {
             </fieldset>
             <PaymentAccountBox method={selected} />
             <FormField id="renewal-screenshot" label={t('paymentScreenshot')}>
-              <input id="renewal-screenshot" type="file" className="form-control"
+              <input key={inputKey} id="renewal-screenshot" type="file" className="form-control"
                 accept={IMAGE_ACCEPT} onChange={choose} />
             </FormField>
             {preview && file && browserCanShowImage(file.name) && (
-              <img className="upload-preview mb-3" src={preview} alt={t('paymentScreenshot')} />
+              <span className="file-preview-wrap mb-3">
+                <img className="upload-preview" src={preview} alt={t('paymentScreenshot')} />
+                <button type="button" className="file-remove-btn" onClick={clearSelected}
+                  aria-label={`${t('removeFile')}: ${t('paymentScreenshot')}`}>
+                  <span aria-hidden="true">✕</span> {t('removeFile')}
+                </button>
+              </span>
             )}
             {file && <small className="text-muted d-block mb-3">{file.name}</small>}
+            {file && !browserCanShowImage(file.name) && (
+              <span className="file-remove-row d-block mb-3">
+                <button type="button" className="file-remove-btn" onClick={clearSelected}
+                  aria-label={`${t('removeFile')}: ${t('paymentScreenshot')}`}>
+                  <span aria-hidden="true">✕</span> {t('removeFile')}
+                </button>
+              </span>
+            )}
             <div className="d-flex flex-wrap gap-2">
               <button type="submit" className="btn btn-teal" disabled={busy}>
                 {busy ? t('pleaseWait') : t('submitResubscription')}

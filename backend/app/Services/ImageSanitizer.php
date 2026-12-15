@@ -21,6 +21,13 @@ use RuntimeException;
  */
 class ImageSanitizer
 {
+    /**
+     * $gdAvailable sirf test ke liye hai: null ho to asal extension
+     * check hoti hai, false ho to GD na honay wala fallback chalta hai
+     * (masalan XAMPP mein GD band ho to upload crash nahi hota).
+     */
+    public function __construct(private ?bool $gdAvailable = null) {}
+
     private const MAX_PIXELS = 25_000_000;
 
     /** GD se dobara encode honay walay formats. */
@@ -37,6 +44,34 @@ class ImageSanitizer
         }
 
         return $path;
+    }
+
+    /** GD extension aur zaroori functions maujood hain ya nahi. */
+    private function gdReady(): bool
+    {
+        if ($this->gdAvailable !== null) {
+            return $this->gdAvailable;
+        }
+
+        return extension_loaded('gd')
+            && function_exists('imagecreatefromjpeg')
+            && function_exists('imagecreatefrompng')
+            && function_exists('imagecreatefromgif')
+            && function_exists('imagejpeg')
+            && function_exists('imagepng')
+            && function_exists('imagegif')
+            && function_exists('imagedestroy');
+    }
+
+    /** File jaisi hai waisi parho, na parhi jaye to saaf error do. */
+    private function rawContents(string $path): string
+    {
+        $contents = file_get_contents($path);
+        if ($contents === false || $contents === '') {
+            throw new RuntimeException('Image could not be processed.');
+        }
+
+        return $contents;
     }
 
     public function sanitize(UploadedFile $file): string
@@ -66,24 +101,20 @@ class ImageSanitizer
             return $this->sanitizeSvg((string) file_get_contents($path));
         }
 
-        if (! in_array($mime, self::REENCODABLE, true)) {
-            // AVIF/HEIC/HEIF/TIFF: GD inhein nahi parh sakta, file
-            // jaisi hai waisi randomized naam se save hogi.
-            $contents = file_get_contents($path);
-            if ($contents === false || $contents === '') {
-                throw new RuntimeException('Image could not be processed.');
-            }
-
-            return $contents;
+        if (! in_array($mime, self::REENCODABLE, true) || ! $this->gdReady()) {
+            // AVIF/HEIC/HEIF/TIFF GD nahi parh sakta, aur kuch servers
+            // (masalan XAMPP) par GD extension band hoti hai. Dono surat
+            // mein file jaisi hai waisi randomized naam se save hogi,
+            // upload kabhi crash nahi hoga. EXIF sirf GD honay par
+            // strip hota hai.
+            return $this->rawContents($path);
         }
 
-        $info = @getimagesize($path);
+        $info = function_exists('getimagesize') ? @getimagesize($path) : false;
         if (! $info) {
             // Kuch BMP/GIF variants getimagesize se na parhe jayein to
             // file ko reject karne ke bajaye jaisi hai save kar do.
-            $contents = file_get_contents($path);
-
-            return $contents === false ? throw new RuntimeException('Image could not be processed.') : $contents;
+            return $this->rawContents($path);
         }
         if (($info[0] * $info[1]) > self::MAX_PIXELS) {
             throw ValidationException::withMessages([
@@ -91,17 +122,16 @@ class ImageSanitizer
             ]);
         }
 
-        $image = match ($mime) {
-            'image/jpeg' => @imagecreatefromjpeg($path),
-            'image/png' => @imagecreatefrompng($path),
-            'image/webp' => function_exists('imagecreatefromwebp') ? @imagecreatefromwebp($path) : false,
-            'image/gif' => @imagecreatefromgif($path),
-            default => function_exists('imagecreatefrombmp') ? @imagecreatefrombmp($path) : false,
+        $creator = match ($mime) {
+            'image/jpeg' => 'imagecreatefromjpeg',
+            'image/png' => 'imagecreatefrompng',
+            'image/webp' => 'imagecreatefromwebp',
+            'image/gif' => 'imagecreatefromgif',
+            default => 'imagecreatefrombmp',
         };
+        $image = function_exists($creator) ? @$creator($path) : false;
         if (! $image) {
-            $contents = file_get_contents($path);
-
-            return $contents === false ? throw new RuntimeException('Image could not be processed.') : $contents;
+            return $this->rawContents($path);
         }
 
         try {
@@ -110,29 +140,30 @@ class ImageSanitizer
             }
 
             // PNG/WebP/GIF ki transparency mehfooz rakho.
-            imagealphablending($image, false);
-            imagesavealpha($image, true);
+            if (function_exists('imagealphablending')) {
+                imagealphablending($image, false);
+            }
+            if (function_exists('imagesavealpha')) {
+                imagesavealpha($image, true);
+            }
 
             ob_start();
             $ok = match ($mime) {
-                'image/png' => imagepng($image, null, 6),
+                'image/png' => function_exists('imagepng') && imagepng($image, null, 6),
                 'image/webp' => function_exists('imagewebp') && imagewebp($image, null, 88),
-                'image/gif' => imagegif($image),
+                'image/gif' => function_exists('imagegif') && imagegif($image),
                 'image/bmp', 'image/x-ms-bmp' => function_exists('imagebmp') && imagebmp($image),
-                default => imagejpeg($image, null, 88),
+                default => function_exists('imagejpeg') && imagejpeg($image, null, 88),
             };
             $contents = ob_get_clean();
         } finally {
-            imagedestroy($image);
+            if (function_exists('imagedestroy')) {
+                imagedestroy($image);
+            }
         }
 
         if (! $ok || ! is_string($contents) || $contents === '') {
-            $raw = file_get_contents($path);
-            if ($raw === false || $raw === '') {
-                throw new RuntimeException('Image could not be processed.');
-            }
-
-            return $raw;
+            return $this->rawContents($path);
         }
 
         return $contents;
@@ -156,23 +187,30 @@ class ImageSanitizer
 
     private function applyExifOrientation($image, string $path)
     {
-        if (! function_exists('exif_read_data')) {
+        if (! $this->gdReady() || ! function_exists('exif_read_data')) {
             return $image;
         }
         $exif = @exif_read_data($path);
         $orientation = (int) ($exif['Orientation'] ?? 1);
 
-        $rotated = match ($orientation) {
-            3 => imagerotate($image, 180, 0),
-            6 => imagerotate($image, -90, 0),
-            8 => imagerotate($image, 90, 0),
-            default => false,
-        };
+        $rotated = false;
+        if (function_exists('imagerotate')) {
+            $rotated = match ($orientation) {
+                3 => imagerotate($image, 180, 0),
+                6 => imagerotate($image, -90, 0),
+                8 => imagerotate($image, 90, 0),
+                default => false,
+            };
+        }
         if ($rotated) {
-            imagedestroy($image);
+            if (function_exists('imagedestroy')) {
+                imagedestroy($image);
+            }
             $image = $rotated;
         }
-        if (in_array($orientation, [2, 4, 5, 7], true)) {
+        if (in_array($orientation, [2, 4, 5, 7], true)
+            && function_exists('imageflip')
+            && defined('IMG_FLIP_VERTICAL') && defined('IMG_FLIP_HORIZONTAL')) {
             imageflip($image, $orientation === 4 ? IMG_FLIP_VERTICAL : IMG_FLIP_HORIZONTAL);
         }
 

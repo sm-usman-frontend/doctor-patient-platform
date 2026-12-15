@@ -185,11 +185,27 @@ function Splash() {
   }, [visible])
 
   if (!visible) return null
+  const appName = t('appName')
+  const isUrdu = /[\u0600-\u06FF]/.test(appName)
   return (
-    <div className={`splash${leaving ? ' leaving' : ''}`} role="dialog" aria-label={t('appName')}>
+    <div className={`splash${leaving ? ' leaving' : ''}`} role="dialog" aria-label={appName}>
+      <span className="splash-orb splash-orb-1" aria-hidden="true" />
+      <span className="splash-orb splash-orb-2" aria-hidden="true" />
+      <span className="splash-orb splash-orb-3" aria-hidden="true" />
       <div className="splash-inner">
-        <img className="splash-logo" src="/logo.svg" alt="" width="104" height="104" />
-        <h1>{t('appName')}</h1>
+        <div className="splash-logo-wrap">
+          <img className="splash-logo" src="/logo.svg" alt="" width="120" height="120" />
+        </div>
+        <svg className="splash-ecg" viewBox="0 0 300 48" aria-hidden="true">
+          <polyline points="0,24 70,24 88,24 100,8 114,40 126,24 170,24 182,14 194,34 204,24 300,24" />
+        </svg>
+        <h1 className="splash-title" aria-label={appName}>
+          {isUrdu ? appName : appName.split('').map((letter, index) => (
+            <span key={index} aria-hidden="true" style={{ animationDelay: `${index * 0.045}s` }}>
+              {letter === ' ' ? '\u00A0' : letter}
+            </span>
+          ))}
+        </h1>
         <p>{t('splashText')}</p>
         <div className="splash-actions">
           <button type="button" className="btn btn-accent" onClick={() => dismiss('/doctors')}>

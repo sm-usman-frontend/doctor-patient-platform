@@ -91,7 +91,7 @@ class DoctorController extends Controller
         if (is_string($request->input('phone'))) {
             $merge['phone'] = preg_replace('/[\s\-()]+/', '', trim($request->input('phone')));
         }
-        foreach (['name_ur', 'pmdc_number', 'clinic_name', 'fee', 'about_ur', 'city_name', 'custom_specialization', 'specialization_id', 'city_id'] as $field) {
+        foreach (['name_ur', 'pmdc_number', 'clinic_name', 'fee', 'about_ur', 'city_name', 'custom_specialization', 'specialization_name', 'specialization_id', 'city_id'] as $field) {
             if ($request->input($field) === '') {
                 $merge[$field] = null;
             }
@@ -110,8 +110,9 @@ class DoctorController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'name_ur' => ['nullable', 'string', 'max:255'],
             'phone' => ['required', 'string', 'regex:/^(\+92|0)3\d{9}$/'],
-            'specialization_id' => ['nullable', 'integer', 'exists:specializations,id', 'required_without:custom_specialization'],
-            'custom_specialization' => ['nullable', 'string', 'max:100', 'required_without:specialization_id'],
+            'specialization_id' => ['nullable', 'integer', 'exists:specializations,id', 'required_without_all:custom_specialization,specialization_name'],
+            'custom_specialization' => ['nullable', 'string', 'max:100', 'required_without_all:specialization_id,specialization_name'],
+            'specialization_name' => ['nullable', 'string', 'max:100', 'required_without_all:specialization_id,custom_specialization'],
             'qualifications' => ['required', 'string', 'max:255'],
             'pmdc_number' => ['nullable', 'string', 'max:50'],
             'experience_years' => ['required', 'integer', 'min:0', 'max:70'],
@@ -137,9 +138,11 @@ class DoctorController extends Controller
         DB::transaction(function () use ($doctor, $data, $catalog) {
             $doctor->user->update(['name' => $data['name'], 'phone' => $data['phone']]);
             unset($data['phone']);
+            // Likha hua naam (typeahead) id par tarjeeh rakhta hai.
             $specialization = $catalog->resolveSpecialization(
-                isset($data['specialization_id']) ? (int) $data['specialization_id'] : null,
-                $data['custom_specialization'] ?? null,
+                empty($data['specialization_name']) && isset($data['specialization_id'])
+                    ? (int) $data['specialization_id'] : null,
+                $data['specialization_name'] ?? $data['custom_specialization'] ?? null,
             );
             $city = $catalog->resolveCity(
                 isset($data['city_id']) ? (int) $data['city_id'] : null,
@@ -148,7 +151,7 @@ class DoctorController extends Controller
             );
             $data['specialization_id'] = $specialization->id;
             $data['city_id'] = $city->id;
-            unset($data['custom_specialization'], $data['city_name']);
+            unset($data['custom_specialization'], $data['specialization_name'], $data['city_name']);
             $province = Province::find($data['province_id']);
             $data['search_text'] = SmartSearchService::buildDoctorSearchText(
                 $data['name'], $data['name_ur'] ?? null, $data['qualifications'],
