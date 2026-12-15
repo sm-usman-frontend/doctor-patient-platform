@@ -249,7 +249,9 @@ class AuthController extends Controller
     public function forgotPassword(ForgotPasswordRequest $request): JsonResponse
     {
         // Jawab hamesha ek jaisa hoga, chahe email mojood ho ya na ho.
-        Password::sendResetLink(['email' => $request->validated('email')]);
+        Password::sendResetLink([
+            'email' => Str::lower(trim((string) $request->validated('email'))),
+        ]);
 
         return $this->success(
             null,
@@ -263,7 +265,7 @@ class AuthController extends Controller
 
         $status = Password::reset(
             [
-                'email' => $data['email'],
+                'email' => Str::lower(trim($data['email'])),
                 'password' => $data['password'],
                 'password_confirmation' => $data['password_confirmation'],
                 'token' => $data['token'],

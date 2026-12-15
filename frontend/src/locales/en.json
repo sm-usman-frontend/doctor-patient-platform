@@ -28,7 +28,7 @@
   "resetPassword": "Reset password",
   "sendResetLink": "Send reset link",
   "forgotText": "Enter your account email. If an account exists, we will send a password reset link.",
-  "forgotSent": "If an account exists for that email, a password reset link has been sent.",
+  "forgotSent": "If an account exists for that email, a password reset link has been sent to your email. Please also check your spam or junk folder.",
   "resetDone": "Your password has been reset. Please log in.",
   "backToLogin": "Back to log in",
   "noAccount": "Do not have an account?",

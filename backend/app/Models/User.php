@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\HasApiTokens;
 
@@ -64,6 +65,16 @@ class User extends Authenticatable
 
     public function sendPasswordResetNotification(#[\SensitiveParameter] $token): void
     {
-        $this->notify(new ResetPasswordNotification($token));
+        $notification = new ResetPasswordNotification($token);
+
+        // Local par MAIL_MAILER=log ho to email Gmail par nahi jati, sirf
+        // log file mein jati hai. Wahan reset link saaf likh dein taake
+        // localhost test ho sakay. Production mein token log/response
+        // mein kabhi nahi diya jata.
+        if (config('mail.default') === 'log' && app()->environment(['local', 'testing'])) {
+            Log::info('Password reset link (sirf local log driver): '.$notification->resetUrl($this));
+        }
+
+        $this->notify($notification);
     }
 }

@@ -10,7 +10,9 @@ use App\Models\User;
 use App\Notifications\ResetPasswordNotification;
 use Database\Seeders\SuperAdminSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Mockery;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
@@ -220,12 +222,23 @@ class AuthTest extends TestCase
 
         $token = null;
         Notification::assertSentTo($user, ResetPasswordNotification::class,
-            function ($notification) use (&$token) {
+            function ($notification, array $channels, $notifiable) use (&$token) {
                 $token = $notification->token;
 
-                return true;
+                // Email sirf registered user ko jaye aur reset link mein
+                // sahi token + sahi email ho.
+                $mail = $notification->toMail($notifiable);
+                parse_str((string) parse_url($mail->actionUrl, PHP_URL_QUERY), $query);
+
+                return $channels === ['mail']
+                    && $notifiable->email === 'ali@example.com'
+                    && str_contains($mail->actionUrl, '/reset-password?')
+                    && ($query['token'] ?? null) === $token
+                    && ($query['email'] ?? null) === 'ali@example.com';
             });
         $this->assertNotEmpty($token);
+        // Token API response mein kabhi nahi aana chahiye.
+        $this->assertStringNotContainsString($token, $known->getContent());
 
         $this->postJson('/api/v1/auth/reset-password', [
             'token' => $token,
@@ -249,6 +262,69 @@ class AuthTest extends TestCase
         $this->postJson('/api/v1/auth/login', [
             'email' => 'ali@example.com', 'password' => 'new-password-123',
         ])->assertOk();
+    }
+
+    public function test_password_reset_token_expires_after_sixty_minutes(): void
+    {
+        Notification::fake();
+        $this->postJson('/api/v1/auth/register-user', $this->patientPayload())->assertCreated();
+        $user = User::first();
+
+        $this->postJson('/api/v1/auth/forgot-password', ['email' => 'ali@example.com'])
+            ->assertOk();
+
+        $token = null;
+        Notification::assertSentTo($user, ResetPasswordNotification::class,
+            function ($notification) use (&$token) {
+                $token = $notification->token;
+
+                return true;
+            });
+        $this->assertNotEmpty($token);
+
+        $this->travel(61)->minutes();
+
+        $this->postJson('/api/v1/auth/reset-password', [
+            'token' => $token,
+            'email' => 'ali@example.com',
+            'password' => 'expired-password-123',
+            'password_confirmation' => 'expired-password-123',
+        ])->assertUnprocessable();
+
+        // Purana password ab bhi chale, expire token ne kuch na badla ho.
+        $this->postJson('/api/v1/auth/login', [
+            'email' => 'ali@example.com', 'password' => 'secret-password',
+        ])->assertOk();
+    }
+
+    public function test_log_mail_driver_writes_clear_reset_link_for_local_test(): void
+    {
+        config(['mail.default' => 'log']);
+        Notification::fake();
+        Log::spy();
+        $this->postJson('/api/v1/auth/register-user', $this->patientPayload())->assertCreated();
+        $user = User::first();
+
+        $response = $this->postJson('/api/v1/auth/forgot-password', [
+            'email' => 'ali@example.com',
+        ])->assertOk();
+
+        $token = null;
+        Notification::assertSentTo($user, ResetPasswordNotification::class,
+            function ($notification) use (&$token) {
+                $token = $notification->token;
+
+                return true;
+            });
+        $this->assertNotEmpty($token);
+        $this->assertStringNotContainsString($token, $response->getContent());
+
+        Log::shouldHaveReceived('info')
+            ->with(Mockery::on(fn ($message) => is_string($message)
+                && str_contains($message, '/reset-password?')
+                && str_contains($message, 'token='.$token)
+                && str_contains($message, 'email=ali%40example.com')))
+            ->once();
     }
 
     public function test_change_password_revokes_other_tokens(): void

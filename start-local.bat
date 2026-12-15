@@ -71,6 +71,11 @@ call php artisan config:clear
 call php artisan db:seed --class=SuperAdminSeeder --force
 popd
 
+rem --- Email setting mehfooz rakho ---
+rem setup-email.bat se SMTP laga ho to start-local usay kabhi nahi badalta.
+findstr /I /R "^MAIL_MAILER=.*smtp" "backend\.env" >nul
+if not errorlevel 1 echo Email SMTP setting pehle se hai, wohi rakhi gayi hai.
+
 rem --- Media link: image/video profile par dikhne ke liye ---
 rem Windows par symlink fail ho jaye to bhi koi baat nahi, backend ka
 rem fallback route /storage/... se file de deta hai.

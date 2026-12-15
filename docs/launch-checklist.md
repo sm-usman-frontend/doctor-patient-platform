@@ -55,7 +55,19 @@ Har step mukammal honay par `[ ]` ko `[x]` kar dein.
 
 ## 4. Email aur rozana walay kaam (server)
 
-- [ ] Asal SMTP `.env` mein lagayein
+- [ ] Localhost par asal Gmail email test karne ke liye project folder
+      mein `setup-email.bat` chalain. Ye Gmail address aur Gmail
+      **App Password** pooch kar `backend/.env` mein Gmail SMTP
+      (`smtp.gmail.com`, port 587, TLS) lagata hai aur test email bhej
+      kar verify karta hai. **Gmail ka aam password mat lagain.**
+      App Password ke steps: Google Account (`myaccount.google.com`)
+      -> Security -> 2-Step Verification ON -> App passwords ->
+      naya app password banayein -> 16 harf ka password
+      `setup-email.bat` mein likhein. App Password sirf apne computer
+      ki `.env` mein rahe, chat/code/GitHub par kabhi na jaye
+- [ ] Production par asal SMTP `.env` mein lagayein (domain wali email
+      ya mail service behtar hai; Gmail App Password sirf local test
+      ke liye rakhein)
 - [ ] Queue worker hamesha chale: `php artisan queue:work`
       (supervisor ya hosting ke tareeqay se, band ho to khud dobara chale)
 - [ ] Scheduler cron har minute chale:

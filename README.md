@@ -35,6 +35,34 @@ poochega, `admin@test.com` ka account database mein bana/update karke
 khud verify karega aur "Admin login tayyar hai: admin@test.com" likh
 kar dikhayega.
 
+### Asal email Gmail par bhejna (Windows localhost)
+Pehli dafa local email `MAIL_MAILER=log` par hoti hai, is liye password
+reset email Gmail par nahi jati, sirf `backend/storage/logs/laravel.log`
+mein jati hai. Asal email chalane ke liye project folder mein
+`setup-email.bat` par double click karein. Ye Gmail address aur Gmail
+**App Password** poochega, `backend/.env` mein Gmail SMTP setting
+(`smtp.gmail.com`, port 587, TLS) save karega, phir usi Gmail par test
+email bhej kar verify karega. Test email mil jaye to Backend/Frontend
+window band karke `start-local.bat` dobara chalain; `start-local.bat`
+SMTP setting ko kabhi overwrite nahi karta.
+
+**Gmail ka aam password mat lagain, sirf App Password lagain.**
+App Password bananay ke steps:
+
+1. Google Account kholein: `myaccount.google.com`
+2. **Security** mein jayein
+3. **2-Step Verification** ON karein
+4. **App passwords** kholein
+5. Naya app password banayein, naam `Doctor-Patient Platform` rakhein
+6. Jo 16 harf ka App Password mile, woh `setup-email.bat` mein likhein
+
+App Password sirf apne computer ki `backend/.env` mein rehta hai.
+Usay chat, code ya GitHub par kabhi mat bhejein. Password reset email
+na mile to Inbox ke sath Spam/Junk folder bhi check karein. Local log
+driver par reset link `backend/storage/logs/laravel.log` mein saaf
+likha milta hai taake localhost test ho sakay; production mein token
+response mein kabhi nahi diya jata.
+
 Doctor ki image/video profile par dikhne ke liye `start-local.bat` har
 dafa `php artisan storage:link` chalane ki koshish karta hai. Windows
 par symlink na banay to bhi koi masla nahi: backend ka mehfooz fallback
@@ -196,8 +224,10 @@ Panel mein ye hai:
 Emails English aur Urdu dono mein hain, doctor ki preferred language ke
 mutabiq: registration submission confirmation, approval (login email aur
 login link ke sath, **password kabhi nahi**), rejection reason ke sath,
-aur request-info. Emails queue par jati hain. Local par `MAIL_MAILER=log`
-hai, asal SMTP launch par `.env` mein lagana hoga, aur queue worker
+aur request-info. Emails queue par jati hain. Local par pehle
+`MAIL_MAILER=log` hota hai; asal Gmail email ke liye upar wala
+`setup-email.bat` chalain. Production SMTP launch par `.env` mein
+lagana hoga, aur queue worker
 (`php artisan queue:work`) chalana hoga agar `QUEUE_CONNECTION=database` ho.
 
 ## Phase 5: Doctor dashboard, resubscription aur expiry system
