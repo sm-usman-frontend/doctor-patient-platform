@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AdminCatalogController;
 use App\Http\Controllers\Api\V1\AdminController;
+use App\Http\Controllers\Api\V1\AdminSettingsController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\LookupController;
 use App\Http\Controllers\Api\V1\SettingsController;
@@ -42,9 +44,47 @@ Route::prefix('v1')->group(function () {
         // Phase 1 wala purana route bhi wohi jawab dega.
         Route::get('/user', [AuthController::class, 'me']);
 
+        // Super Admin panel: tamam routes sirf role:admin ke liye.
         Route::prefix('admin')->middleware('role:admin')->group(function () {
             Route::get('/me', [AdminController::class, 'me']);
             Route::get('/ping', [AdminController::class, 'me']);
+            Route::get('/stats', [AdminController::class, 'stats']);
+            Route::get('/doctors', [AdminController::class, 'doctors']);
+            Route::get('/doctors/{doctor}', [AdminController::class, 'doctor']);
+            Route::post('/doctors/{doctor}/approve', [AdminController::class, 'approve']);
+            Route::post('/doctors/{doctor}/reject', [AdminController::class, 'reject']);
+            Route::post('/doctors/{doctor}/request-info', [AdminController::class, 'requestInfo']);
+            Route::post('/doctors/{doctor}/suspend', [AdminController::class, 'suspend']);
+            Route::post('/doctors/{doctor}/activate', [AdminController::class, 'activate']);
+            Route::post('/doctors/{doctor}/pmdc-verified', [AdminController::class, 'pmdcVerified']);
+            Route::get('/payments/{payment}/screenshot', [AdminController::class, 'paymentScreenshot']);
+            Route::get('/users', [AdminController::class, 'users']);
+            Route::post('/users/{user}/toggle-status', [AdminController::class, 'toggleUserStatus']);
+            Route::get('/reviews', [AdminController::class, 'reviews']);
+            Route::post('/reviews/{review}/hide', [AdminController::class, 'hideReview']);
+            Route::post('/reviews/{review}/unhide', [AdminController::class, 'unhideReview']);
+            Route::get('/settings', [AdminSettingsController::class, 'index']);
+            Route::put('/settings', [AdminSettingsController::class, 'update']);
+            Route::get('/notifications', [AdminController::class, 'notifications']);
+            Route::post('/notifications/read-all', [AdminController::class, 'markAllNotificationsRead']);
+            Route::post('/notifications/{notification}/read', [AdminController::class, 'markNotificationRead']);
+            Route::get('/audit-logs', [AdminController::class, 'auditLogs']);
+            Route::get('/specializations', [AdminCatalogController::class, 'specializations']);
+            Route::post('/specializations', [AdminCatalogController::class, 'storeSpecialization']);
+            Route::put('/specializations/{specialization}', [AdminCatalogController::class, 'updateSpecialization']);
+            Route::delete('/specializations/{specialization}', [AdminCatalogController::class, 'destroySpecialization']);
+            Route::get('/cities', [AdminCatalogController::class, 'cities']);
+            Route::post('/cities', [AdminCatalogController::class, 'storeCity']);
+            Route::put('/cities/{city}', [AdminCatalogController::class, 'updateCity']);
+            Route::delete('/cities/{city}', [AdminCatalogController::class, 'destroyCity']);
+            Route::get('/specialization-aliases', [AdminCatalogController::class, 'specializationAliases']);
+            Route::post('/specialization-aliases', [AdminCatalogController::class, 'storeSpecializationAlias']);
+            Route::put('/specialization-aliases/{alias}', [AdminCatalogController::class, 'updateSpecializationAlias']);
+            Route::delete('/specialization-aliases/{alias}', [AdminCatalogController::class, 'destroySpecializationAlias']);
+            Route::get('/city-aliases', [AdminCatalogController::class, 'cityAliases']);
+            Route::post('/city-aliases', [AdminCatalogController::class, 'storeCityAlias']);
+            Route::put('/city-aliases/{alias}', [AdminCatalogController::class, 'updateCityAlias']);
+            Route::delete('/city-aliases/{alias}', [AdminCatalogController::class, 'destroyCityAlias']);
         });
     });
 });

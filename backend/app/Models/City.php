@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class City extends Model
 {
@@ -13,4 +14,7 @@ class City extends Model
     {
         return $this->belongsTo(Province::class);
     }
+
+    public function aliases(): HasMany { return $this->hasMany(CityAlias::class); }
+    public function doctors(): HasMany { return $this->hasMany(Doctor::class); }
 }

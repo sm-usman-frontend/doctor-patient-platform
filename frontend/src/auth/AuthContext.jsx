@@ -6,7 +6,7 @@ const AuthContext = createContext(null)
 export function dashboardPathFor(user) {
   if (!user) return '/patient/login'
   if (user.role === 'doctor') return '/doctor/dashboard'
-  if (user.role === 'admin') return '/dashboard'
+  if (user.role === 'admin') return '/admin'
   return '/patient/dashboard'
 }
 

@@ -9,6 +9,10 @@ import RegisterDoctorPage from './pages/RegisterDoctorPage'
 import ForgotPasswordPage from './pages/ForgotPasswordPage'
 import ResetPasswordPage from './pages/ResetPasswordPage'
 import DashboardPage from './pages/DashboardPage'
+import {
+  AdminCatalogPage, AdminDashboardPage, AdminDoctorDetailPage, AdminDoctorsPage,
+  AdminLoginPage, AdminNotificationsPage, AdminReviewsPage, AdminSettingsPage, AdminUsersPage,
+} from './pages/admin/AdminPages'
 import './App.css'
 
 function ProtectedRoute({ role, children }) {
@@ -19,7 +23,7 @@ function ProtectedRoute({ role, children }) {
     return <main className="container auth-page"><p role="status">{t('loading')}</p></main>
   }
   if (!user) {
-    return <Navigate to={role === 'doctor' ? '/doctor/login' : '/patient/login'} replace />
+    return <Navigate to={role === 'admin' ? '/admin/login' : role === 'doctor' ? '/doctor/login' : '/patient/login'} replace />
   }
   // Ghalat role wala user apne dashboard par jaye.
   if (role && user.role !== role) {
@@ -97,6 +101,15 @@ export default function App() {
         <Route path="/dashboard" element={(
           <ProtectedRoute><DashboardPage /></ProtectedRoute>
         )} />
+        <Route path="/admin/login" element={<AdminLoginPage />} />
+        <Route path="/admin" element={<ProtectedRoute role="admin"><AdminDashboardPage /></ProtectedRoute>} />
+        <Route path="/admin/doctors" element={<ProtectedRoute role="admin"><AdminDoctorsPage /></ProtectedRoute>} />
+        <Route path="/admin/doctors/:id" element={<ProtectedRoute role="admin"><AdminDoctorDetailPage /></ProtectedRoute>} />
+        <Route path="/admin/users" element={<ProtectedRoute role="admin"><AdminUsersPage /></ProtectedRoute>} />
+        <Route path="/admin/reviews" element={<ProtectedRoute role="admin"><AdminReviewsPage /></ProtectedRoute>} />
+        <Route path="/admin/notifications" element={<ProtectedRoute role="admin"><AdminNotificationsPage /></ProtectedRoute>} />
+        <Route path="/admin/catalog" element={<ProtectedRoute role="admin"><AdminCatalogPage /></ProtectedRoute>} />
+        <Route path="/admin/settings" element={<ProtectedRoute role="admin"><AdminSettingsPage /></ProtectedRoute>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </div>

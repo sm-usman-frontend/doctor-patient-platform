@@ -54,3 +54,24 @@ html[dir="rtl"] body{font-family:"Noto Nastaliq Urdu",system-ui,sans-serif;line-
 .success-icon{width:4rem;height:4rem;margin:0 auto 1rem;border-radius:50%;background:#dff5ee;color:#0b7c5c;font-size:2.2rem;font-weight:800;display:flex;align-items:center;justify-content:center}
 @media (max-width:576px){.auth-card{padding:1.25rem}.step-buttons .btn{flex:1}.availability-slot .form-control{flex:1;min-width:7rem}}
 @media (prefers-reduced-motion:reduce){.step-progress .progress-bar{transition:none}}
+.admin-page{padding:2rem 1rem 3.5rem}
+.admin-page h1{font-size:1.8rem;font-weight:800}
+.admin-nav{display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0}
+.admin-nav a{padding:.45rem .9rem;border:1px solid #cfe3e1;border-radius:999px;background:#fff;color:var(--navy);font-weight:700;text-decoration:none}
+.admin-nav a.active{background:var(--teal);color:#fff;border-color:var(--teal)}
+.admin-title{font-size:1.35rem;font-weight:800;margin-bottom:1rem}
+.admin-stat{background:#fff;border-radius:1rem;box-shadow:0 8px 24px rgba(18,50,74,.08);padding:1.1rem;display:flex;flex-direction:column}
+.admin-stat span{font-size:1.9rem;font-weight:800;color:var(--teal-dark)}
+.admin-stat small{color:#40606f;font-weight:600}
+.admin-card{background:#fff;border-radius:1.25rem;box-shadow:0 8px 24px rgba(18,50,74,.08);padding:1.5rem;margin-bottom:1.25rem}
+.badge{font-weight:700}
+.status-pending{background:#fff3cd;color:#664d03}.status-approved,.status-active,.status-verified{background:#d1e7dd;color:#0f5132}
+.status-rejected,.status-suspended,.status-expired,.status-locked{background:#f8d7da;color:#842029}
+.status-grace_period,.status-expiring_soon,.status-pending_renewal{background:#ffe5d0;color:#7a3b06}
+.doctor-photo{width:110px;height:110px;object-fit:cover;border-radius:1rem}
+.clinic-media{display:block;max-width:520px;width:100%;border-radius:1rem;margin-top:1rem}
+.screenshot-button{border:0;background:none;padding:0;cursor:zoom-in;max-width:100%}
+.screenshot{max-width:340px;width:100%;border-radius:.75rem;border:1px solid #cfe3e1}
+.screenshot.zoomed{max-width:100%;cursor:zoom-out}
+.admin-actions{display:flex;flex-wrap:wrap;gap:1rem;align-items:center;margin-top:1.25rem}
+@media (max-width:576px){.admin-card{padding:1rem}.doctor-photo{width:80px;height:80px}}

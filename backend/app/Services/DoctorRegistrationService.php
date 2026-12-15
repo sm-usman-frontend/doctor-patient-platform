@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Mail\DoctorRegistrationSubmittedMail;
+use App\Models\AdminNotification;
 use App\Models\City;
 use App\Models\Doctor;
 use App\Models\RegistrationPayment;
@@ -10,6 +12,7 @@ use App\Models\Specialization;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Throwable;
@@ -37,7 +40,7 @@ class DoctorRegistrationService
             // Payment screenshot private disk par, is ka public URL kabhi nahi banta.
             $screenshotPath = $this->storePrivate($files['payment_screenshot'] ?? null, 'payment-screenshots', $stored);
 
-            return DB::transaction(function () use ($data, $paths, $screenshotPath) {
+            $user = DB::transaction(function () use ($data, $paths, $screenshotPath) {
                 $user = User::create([
                     'name' => $data['name'],
                     'email' => $data['email'],
@@ -115,8 +118,25 @@ class DoctorRegistrationService
                     ]);
                 }
 
+                // Super Admin ko naye doctor ki notification mile.
+                AdminNotification::create([
+                    'doctor_id' => $doctor->id,
+                    'type' => 'doctor_registered',
+                    'title' => 'New doctor registration',
+                    'message' => $doctor->name.' ('.($specialization?->name_en ?? 'Doctor').', '
+                        .($city?->name_en ?? '').') has submitted a registration request.',
+                ]);
+
                 return $user;
             });
+
+            // Submission confirmation email, password kabhi email nahi hota.
+            $doctor = $user->doctor()->first();
+            if ($doctor) {
+                Mail::to($user->email)->queue(new DoctorRegistrationSubmittedMail($doctor));
+            }
+
+            return $user;
         } catch (Throwable $e) {
             foreach ($stored as [$disk, $path]) {
                 Storage::disk($disk)->delete($path);

@@ -66,4 +66,23 @@ class Doctor extends Model
     {
         return $this->hasMany(RegistrationPayment::class);
     }
+
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(Review::class);
+    }
+
+    public function messages(): HasMany
+    {
+        return $this->hasMany(DoctorMessage::class);
+    }
+
+    public function recalculateRating(): void
+    {
+        $visible = $this->reviews()->where('is_hidden', false);
+        $this->update([
+            'rating_count' => (clone $visible)->count(),
+            'rating_avg' => round((float) ((clone $visible)->avg('rating') ?? 0), 2),
+        ]);
+    }
 }

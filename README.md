@@ -134,3 +134,46 @@ koi fake number nahi dikhta.
 Availability: har din ke liye alag time slots bhej sakte hain, maslan
 Monday 09:00-13:00 aur 17:00-21:00. End time start se baad hona chahiye
 aur ek din ke slots overlap nahi honay chahiyein.
+
+## Phase 4: Super Admin panel, approve/reject aur emails
+Admin panel frontend par `/admin/login` se khulta hai. Sirf `admin` role
+andar ja sakta hai, patient ya doctor ko saaf message milta hai aur backend
+par tamam `/api/v1/admin/*` routes par 403 aata hai.
+
+Admin account banane ka tareeqa upar "Super Admin banana" mein hai:
+asal `backend/.env` mein `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`
+set karo, phir `php artisan db:seed --class=SuperAdminSeeder` chalao.
+Koi default password code mein nahi hai.
+
+Panel mein ye hai:
+- Dashboard: total/pending/approved/rejected/suspended doctors, patients,
+  aaj ke reviews, pending payments, expiring soon aur grace period walay
+  doctors, pending requests ki list.
+- Doctor detail: saari tafseel, clinic image/video, availability, payment
+  screenshot zoom karke dekhna. Screenshot private disk par rehta hai aur
+  sirf admin ko authenticated route se milta hai, us ka path ya public URL
+  kisi jawab mein nahi jata.
+- Approve: sirf pending doctor, aur **payment screenshot lazmi hai**.
+  Screenshot na ho to approve button band hota hai aur backend bhi reject
+  karta hai. Approve par joining date aaj, ending date 30 din baad aur
+  grace ending 33 din baad khud set hoti hai, payment verified ho jata hai.
+- Reject reason ke sath, Request Info message ke sath, Suspend/Activate,
+  PMDC Verified on/off.
+- Settings page: EasyPaisa/JazzCash account number aur title, subscription
+  fee, subscription din, grace din, admin contact phone. Yahan se badla gaya
+  account doctor registration ke payment step par foran nazar aata hai.
+- Doctors list status filter aur search ke sath, Patients list
+  suspend/activate ke sath, Reviews hide/unhide ke sath (doctor rating
+  dobara calculate hoti hai), Notifications, aur Specializations, Cities
+  aur un ke aliases ka basic CRUD. Jo specialization ya city doctors use
+  kar rahe hon woh delete nahi hoti.
+- Har admin action ka audit log banta hai: approve, reject, suspend,
+  activate, settings change, review hide, PMDC change waghera.
+- Naya doctor register ho to admin notification banti hai.
+
+Emails English aur Urdu dono mein hain, doctor ki preferred language ke
+mutabiq: registration submission confirmation, approval (login email aur
+login link ke sath, **password kabhi nahi**), rejection reason ke sath,
+aur request-info. Emails queue par jati hain. Local par `MAIL_MAILER=log`
+hai, asal SMTP launch par `.env` mein lagana hoga, aur queue worker
+(`php artisan queue:work`) chalana hoga agar `QUEUE_CONNECTION=database` ho.

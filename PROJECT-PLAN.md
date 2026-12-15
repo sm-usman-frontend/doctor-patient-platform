@@ -73,3 +73,16 @@ Stack requested: PHP Laravel REST API (document mein 11, security advisories ki 
 - Availability per day multiple slots, overlap aur ghalat time reject.
 - Bina screenshot registration ho sakti hai, payment record tabhi banta hai jab
   method ya screenshot diya jaye. Admin approval Phase 4 mein screenshot lazmi karega.
+
+## Phase 4 status (2026-12-15)
+- Super Admin panel mukammal: dashboard stats, pending/expiring/grace lists,
+  doctor detail media aur zoomable payment screenshot ke sath.
+- Approve sirf payment screenshot ke sath, dates khud set: start aaj,
+  end 30 din, grace end 33 din. Reject reason, request-info, suspend/activate,
+  PMDC verified toggle.
+- Settings page se EasyPaisa/JazzCash account, fee, din, grace din, admin
+  phone badal sakte hain, public payment-methods par foran nazar aata hai.
+- Users, reviews hide/unhide rating recalculation ke sath, notifications,
+  specializations/cities/aliases CRUD delete guards ke sath, audit log.
+- Emails English/Urdu: submission, approval, rejection, request-info.
+  Password kabhi email nahi hota. Asal SMTP aur MySQL 8 test launch par.
