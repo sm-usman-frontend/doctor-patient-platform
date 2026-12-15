@@ -341,7 +341,7 @@ class SmartSearchService
         $cities = [];
         foreach (City::with(['aliases', 'province:id,name_en,name_ur'])->get() as $city) {
             $haystacks = array_merge(
-                [$city->name_en, $city->name_ur],
+                [$city->name_en, $city->name_ur, $city->district],
                 $city->aliases->pluck('alias')->all()
             );
             $score = $this->matchScore($normalized, $haystacks);
@@ -351,7 +351,7 @@ class SmartSearchService
                     'id' => $city->id,
                     'label' => $city->name_en,
                     'label_ur' => $city->name_ur,
-                    'subtitle' => $city->province?->name_en,
+                    'subtitle' => trim(($city->district ? $city->district.', ' : '').($city->province?->name_en ?? ''), ', '),
                     'subtitle_ur' => $city->province?->name_ur,
                     'query' => $city->name_en,
                     'slug' => $city->slug,

@@ -14,6 +14,8 @@ use App\Models\RegistrationPayment;
 use App\Models\Setting;
 use App\Models\Specialization;
 use App\Services\AvailabilityValidator;
+use App\Services\CatalogResolver;
+use App\Support\MediaTypes;
 use App\Services\ImageSanitizer;
 use App\Services\SmartSearchService;
 use App\Services\SubscriptionService;
@@ -79,7 +81,7 @@ class DoctorController extends Controller
         return $this->success($this->profileData($this->doctor($request)), 'Doctor profile.');
     }
 
-    public function updateProfile(Request $request): JsonResponse
+    public function updateProfile(Request $request, CatalogResolver $catalog): JsonResponse
     {
         $doctor = $this->doctor($request);
         $this->ensureCanEdit($doctor);
@@ -89,7 +91,7 @@ class DoctorController extends Controller
         if (is_string($request->input('phone'))) {
             $merge['phone'] = preg_replace('/[\s\-()]+/', '', trim($request->input('phone')));
         }
-        foreach (['name_ur', 'pmdc_number', 'clinic_name', 'fee', 'about_ur'] as $field) {
+        foreach (['name_ur', 'pmdc_number', 'clinic_name', 'fee', 'about_ur', 'city_name', 'custom_specialization', 'specialization_id', 'city_id'] as $field) {
             if ($request->input($field) === '') {
                 $merge[$field] = null;
             }
@@ -108,13 +110,15 @@ class DoctorController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'name_ur' => ['nullable', 'string', 'max:255'],
             'phone' => ['required', 'string', 'regex:/^(\+92|0)3\d{9}$/'],
-            'specialization_id' => ['required', 'integer', 'exists:specializations,id'],
+            'specialization_id' => ['nullable', 'integer', 'exists:specializations,id', 'required_without:custom_specialization'],
+            'custom_specialization' => ['nullable', 'string', 'max:100', 'required_without:specialization_id'],
             'qualifications' => ['required', 'string', 'max:255'],
             'pmdc_number' => ['nullable', 'string', 'max:50'],
             'experience_years' => ['required', 'integer', 'min:0', 'max:70'],
             'clinic_name' => ['nullable', 'string', 'max:255'],
             'address' => ['required', 'string', 'max:1000'],
-            'city_id' => ['required', 'integer', 'exists:cities,id'],
+            'city_id' => ['nullable', 'integer', 'exists:cities,id', 'required_without:city_name'],
+            'city_name' => ['nullable', 'string', 'max:100', 'required_without:city_id'],
             'province_id' => ['required', 'integer', 'exists:provinces,id'],
             'fee' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             'about' => ['required', 'string', 'max:1000'],
@@ -123,12 +127,6 @@ class DoctorController extends Controller
             'consultation_online' => ['nullable', 'boolean'],
         ]);
 
-        $city = City::find($data['city_id']);
-        if ($city && $city->province_id !== (int) $data['province_id']) {
-            throw ValidationException::withMessages([
-                'city_id' => ['The selected city does not belong to the selected province.'],
-            ]);
-        }
         if (empty($data['consultation_in_clinic']) && empty($data['consultation_online'])) {
             throw ValidationException::withMessages([
                 'consultation_in_clinic' => ['Select at least one consultation option.'],
@@ -136,11 +134,21 @@ class DoctorController extends Controller
         }
 
         // Email aur role yahan kabhi change nahi hotay.
-        DB::transaction(function () use ($doctor, $data) {
+        DB::transaction(function () use ($doctor, $data, $catalog) {
             $doctor->user->update(['name' => $data['name'], 'phone' => $data['phone']]);
             unset($data['phone']);
-            $specialization = Specialization::find($data['specialization_id']);
-            $city = City::find($data['city_id']);
+            $specialization = $catalog->resolveSpecialization(
+                isset($data['specialization_id']) ? (int) $data['specialization_id'] : null,
+                $data['custom_specialization'] ?? null,
+            );
+            $city = $catalog->resolveCity(
+                isset($data['city_id']) ? (int) $data['city_id'] : null,
+                $data['city_name'] ?? null,
+                (int) $data['province_id'],
+            );
+            $data['specialization_id'] = $specialization->id;
+            $data['city_id'] = $city->id;
+            unset($data['custom_specialization'], $data['city_name']);
             $province = Province::find($data['province_id']);
             $data['search_text'] = SmartSearchService::buildDoctorSearchText(
                 $data['name'], $data['name_ur'] ?? null, $data['qualifications'],
@@ -203,12 +211,8 @@ class DoctorController extends Controller
         if ($type === 'clinic_video') {
             $duration = $videoChecker->durationSeconds($file);
             $max = (float) config('media.clinic_video_max_seconds', 15);
-            if ($duration === null) {
-                throw ValidationException::withMessages([
-                    'file' => ['The clinic video could not be read. Please upload a valid MP4 video.'],
-                ]);
-            }
-            if ($duration > $max + 0.1) {
+            // Duration sirf tab check karo jab ffprobe parh sakay.
+            if ($duration !== null && $duration > $max + 0.1) {
                 throw ValidationException::withMessages([
                     'file' => ['The clinic video must not be longer than 15 seconds.'],
                 ]);
@@ -217,9 +221,13 @@ class DoctorController extends Controller
 
         $oldPath = $doctor->{$column};
         // Tasveer EXIF/GPS ke baghair dobara encode ho kar save hoti hai.
-        $newPath = $type === 'clinic_video'
-            ? $file->store($folder, 'public')
-            : $images->store($file, 'public', $folder);
+        if ($type === 'clinic_video') {
+            $extension = MediaTypes::videoExtension($file->getMimeType(), $file->getClientOriginalExtension());
+            $newPath = $folder.'/'.Str::random(48).'.'.$extension;
+            Storage::disk('public')->putFileAs($folder, $file, basename($newPath));
+        } else {
+            $newPath = $images->store($file, 'public', $folder);
+        }
         $doctor->update([$column => $newPath]);
         if ($oldPath && $oldPath !== $newPath) {
             Storage::disk('public')->delete($oldPath);
@@ -330,7 +338,7 @@ class DoctorController extends Controller
 
         $data = $request->validate([
             'payment_method' => ['required', 'in:easypaisa,jazzcash'],
-            'payment_screenshot' => ['required', 'file', 'mimetypes:image/jpeg,image/png,image/webp', 'max:5120'],
+            'payment_screenshot' => [...MediaTypes::imageRules(true), 'max:5120'],
         ]);
 
         $pending = $doctor->registrationPayments()
@@ -390,13 +398,13 @@ class DoctorController extends Controller
     /** @return array{0:string,1:string,2:array} */
     private function mediaConfig(string $type): array
     {
-        $image = ['required', 'file', 'mimetypes:image/jpeg,image/png,image/webp'];
+        $image = MediaTypes::imageRules(true);
 
         return match ($type) {
             'profile_picture' => ['profile_image', 'doctors/profile', [...$image, 'max:2048']],
             'clinic_image' => ['clinic_image', 'doctors/clinic', [...$image, 'max:5120']],
             'clinic_video' => ['clinic_video', 'doctors/clinic-video',
-                ['required', 'file', 'mimetypes:video/mp4', 'max:10240']],
+                [...MediaTypes::videoRules(true), 'max:10240']],
             default => abort(404, 'Unknown media type.'),
         };
     }

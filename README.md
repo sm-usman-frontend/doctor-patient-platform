@@ -562,3 +562,49 @@ npm run cap:ios        # Xcode mein kholta hai (sirf Mac par)
 - Version badalna ho to `frontend/package.json`,
   `frontend/android/app/build.gradle` (`versionName`/`versionCode`)
   aur Xcode (Version/Build) teeno jagah badlein.
+
+## Localhost feedback fixes (16 December 2026)
+
+Hacker ki localhost testing ke baad ye tabdeeliyan hui hain:
+
+- **Image/video har aam format mein:** profile picture, clinic image,
+  payment screenshot par JPG, JPEG, PNG, WebP, GIF, BMP, SVG, AVIF,
+  HEIC, HEIF aur TIFF accept hain. Clinic video par MP4, MOV, WebM,
+  AVI, MKV, M4V, 3GP, WMV aur FLV accept hain. Size limits wohi hain
+  (2 MB / 5 MB / 5 MB / 10 MB). Video ki 15 second check sirf tab
+  lagti hai jab ffprobe duration parh sakay. Executable/script file
+  (php, exe, js, html) kabhi accept nahi hoti. SVG mein se script
+  saaf kar diya jata hai. Jo format browser na chala sakay (masalan
+  HEIC tasveer ya MKV video) wahan open/download link aata hai.
+- **Payment account select karte hi show:** EasyPaisa select karne
+  par title USMAN ABBAS QURESHI aur number 03148009273, JazzCash
+  select karne par title USMAN ABBAS QURESHI aur number 03205584403
+  saaf box mein copy button ke sath dikhta hai, registration aur
+  resubscription dono par. Ye values settings mein hain, Super Admin
+  Settings page se badal sakta hai. Purani database par sirf
+  `git pull` aur `start-local.bat` dobara chalane se migration khali
+  settings khud bhar degi.
+- **Login/Register chooser:** header ke Login aur Create account par
+  pehle screen aati hai: Login/Register as Patient aur Login/Register
+  as Doctor, do bare card. Puranay direct routes
+  (`/patient/login`, `/doctor/register` waghera) bhi chalte hain.
+- **Poore Pakistan ke shehar:** 400 se zyada shehar, district
+  headquarters aur qasbay database mein hain, har ek ke province aur
+  district ke sath. Doctor registration, profile edit aur patient
+  listing filter mein city typeahead hai: type karte hi milte julte
+  naam aate hain, select karne par province khud set ho jata hai.
+  Shehar list mein na ho to doctor khud naam likh kar province select
+  kar sakta hai, backend woh city bana leta hai. Smart search naye
+  shehron ko bhi pehchanta hai.
+  City suggestions endpoint: `GET /api/v1/cities/suggestions?q=Gujr`
+- **Custom specialization:** specialization list ke sath
+  "Other (write your own)" option hai. Doctor apni specialization
+  khud likh sakta hai, backend usay bana leta hai aur profile,
+  listing aur search mein wohi dikhti hai.
+- **App download on hai (PWA):** website installable PWA hai
+  (manifest, icons, service worker). Get App banner mein enabled
+  **Install App** button hai jo browser ka install prompt kholta
+  hai, prompt na mile to Add to Home Screen ki hidayat dikhti hai.
+  Asal Play/App Store link abhi nahi hain, is liye store ke liye
+  "coming soon" saaf likha hai, koi fake link nahi. App ke andar
+  banner chhupa rehta hai.

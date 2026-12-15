@@ -1,11 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import api, { extractErrors } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import FormField, { FormAlert } from '../components/FormField'
-
-const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+import CityTypeahead from '../components/CityTypeahead'
+import PaymentAccountBox from '../components/PaymentAccountBox'
+import {
+  IMAGE_ACCEPT, VIDEO_ACCEPT, isImageFile, isVideoFile,
+  browserCanShowImage, browserCanPlayVideo,
+} from '../utils/media'
 const DAY_KEYS = [
   { day: 1, key: 'dayMonday' }, { day: 2, key: 'dayTuesday' },
   { day: 3, key: 'dayWednesday' }, { day: 4, key: 'dayThursday' },
@@ -15,9 +19,9 @@ const DAY_KEYS = [
 const STEP_KEYS = ['stepAccount', 'stepProfile', 'stepClinic', 'stepPayment', 'stepSubmit']
 const FIELD_STEP = {
   name: 0, email: 0, phone: 0, password: 0, password_confirmation: 0,
-  profile_picture: 1, name_ur: 1, specialization_id: 1, qualifications: 1,
+  profile_picture: 1, name_ur: 1, specialization_id: 1, custom_specialization: 1, qualifications: 1,
   pmdc_number: 1, experience_years: 1, about: 1, about_ur: 1,
-  clinic_name: 2, address: 2, province_id: 2, city_id: 2, fee: 2,
+  clinic_name: 2, address: 2, province_id: 2, city_id: 2, city_name: 2, fee: 2,
   consultation_in_clinic: 2, consultation_online: 2, availability: 2,
   clinic_image: 2, clinic_video: 2,
   payment_method: 3, payment_screenshot: 3,
@@ -28,14 +32,14 @@ export default function RegisterDoctorPage() {
   const { registerDoctor } = useAuth()
   const navigate = useNavigate()
   const [step, setStep] = useState(0)
-  const [lookups, setLookups] = useState({ provinces: [], cities: [], specializations: [] })
+  const [lookups, setLookups] = useState({ provinces: [], specializations: [] })
   const [payment, setPayment] = useState({ fee: 1000, methods: [] })
   const [lookupsLoading, setLookupsLoading] = useState(true)
   const [form, setForm] = useState({
     name: '', email: '', phone: '', password: '', password_confirmation: '',
-    name_ur: '', specialization_id: '', qualifications: '', pmdc_number: '',
+    name_ur: '', specialization_id: '', custom_specialization: '', qualifications: '', pmdc_number: '',
     experience_years: '', about: '', about_ur: '',
-    clinic_name: '', address: '', province_id: '', city_id: '', fee: '',
+    clinic_name: '', address: '', province_id: '', city_id: '', city_name: '', fee: '',
     consultation_in_clinic: true, consultation_online: false,
     payment_method: '',
   })
@@ -54,12 +58,11 @@ export default function RegisterDoctorPage() {
 
   useEffect(() => {
     Promise.all([
-      api.get('/provinces'), api.get('/cities'),
+      api.get('/provinces'),
       api.get('/specializations'), api.get('/settings/payment-methods'),
-    ]).then(([provinces, cities, specializations, paymentMethods]) => {
+    ]).then(([provinces, specializations, paymentMethods]) => {
       setLookups({
         provinces: provinces.data.data,
-        cities: cities.data.data,
         specializations: specializations.data.data,
       })
       setPayment(paymentMethods.data.data)
@@ -73,21 +76,13 @@ export default function RegisterDoctorPage() {
     Object.values(previewsRef.current).forEach((url) => URL.revokeObjectURL(url))
   }, [])
 
-  const cities = useMemo(() => {
-    if (!form.province_id) return lookups.cities
-    return lookups.cities.filter((city) => String(city.province_id) === String(form.province_id))
-  }, [lookups.cities, form.province_id])
 
   const label = (item) => (i18n.language === 'ur' && item?.name_ur ? item.name_ur : item?.name_en)
   const selectedMethod = payment.methods.find((method) => method.key === form.payment_method)
 
   const update = (field) => (event) => {
     const value = event.target.type === 'checkbox' ? event.target.checked : event.target.value
-    setForm((current) => ({
-      ...current,
-      [field]: value,
-      ...(field === 'province_id' ? { city_id: '' } : {}),
-    }))
+    setForm((current) => ({ ...current, [field]: value }))
   }
 
   const setFieldError = (field, text) => {
@@ -100,7 +95,7 @@ export default function RegisterDoctorPage() {
   }
 
   const checkImage = (file, maxMb) => {
-    if (!IMAGE_TYPES.includes(file.type)) return t('errImageType')
+    if (!isImageFile(file)) return t('errImageType')
     if (file.size > maxMb * 1024 * 1024) return t('errImageSize', { max: maxMb })
     return ''
   }
@@ -121,7 +116,7 @@ export default function RegisterDoctorPage() {
     setPreviews((current) => ({ ...current, clinic_video: url }))
     setFiles((current) => ({ ...current, clinic_video: file }))
     if (!file) { setFieldError('clinic_video', ''); return }
-    if (file.type !== 'video/mp4') { setFieldError('clinic_video', t('errVideoType')); return }
+    if (!isVideoFile(file)) { setFieldError('clinic_video', t('errVideoType')); return }
     if (file.size > 10 * 1024 * 1024) { setFieldError('clinic_video', t('errVideoSize')); return }
     // Browser mein duration check, server par bhi ffprobe se dobara hoga.
     const video = document.createElement('video')
@@ -129,7 +124,8 @@ export default function RegisterDoctorPage() {
     video.onloadedmetadata = () => {
       setFieldError('clinic_video', video.duration > 15.1 ? t('errVideoDuration') : '')
     }
-    video.onerror = () => setFieldError('clinic_video', t('errVideoRead'))
+    // Browser duration na parh sakay to reject nahi, server check karega.
+    video.onerror = () => setFieldError('clinic_video', '')
     video.src = url
   }
 
@@ -161,7 +157,9 @@ export default function RegisterDoctorPage() {
       }
     }
     if (which === 1) {
-      required('specialization_id'); required('qualifications')
+      if (form.specialization_id === 'other') required('custom_specialization')
+      else required('specialization_id')
+      required('qualifications')
       required('experience_years'); required('about')
       if (form.about.length > 1000) next.about = [t('errAboutLong')]
       if (form.about_ur.length > 1000) next.about_ur = [t('errAboutLong')]
@@ -171,7 +169,7 @@ export default function RegisterDoctorPage() {
       }
     }
     if (which === 2) {
-      required('address'); required('province_id'); required('city_id')
+      required('address'); required('province_id'); required('city_name')
       if (!form.consultation_in_clinic && !form.consultation_online) {
         next.consultation_in_clinic = [t('errConsultation')]
       }
@@ -226,13 +224,20 @@ export default function RegisterDoctorPage() {
       const payload = new FormData()
       const fields = [
         'name', 'email', 'phone', 'password', 'password_confirmation', 'name_ur',
-        'specialization_id', 'qualifications', 'pmdc_number', 'experience_years',
-        'about', 'about_ur', 'clinic_name', 'address', 'province_id', 'city_id',
+        'qualifications', 'pmdc_number', 'experience_years',
+        'about', 'about_ur', 'clinic_name', 'address', 'province_id',
         'fee', 'payment_method',
       ]
       fields.forEach((field) => {
         if (form[field] !== '' && form[field] !== null) payload.append(field, form[field])
       })
+      if (form.specialization_id === 'other') {
+        payload.append('custom_specialization', form.custom_specialization.trim())
+      } else if (form.specialization_id) {
+        payload.append('specialization_id', form.specialization_id)
+      }
+      if (form.city_id) payload.append('city_id', form.city_id)
+      else if (form.city_name.trim()) payload.append('city_name', form.city_name.trim())
       payload.append('consultation_in_clinic', form.consultation_in_clinic ? '1' : '0')
       payload.append('consultation_online', form.consultation_online ? '1' : '0')
       payload.append('preferred_locale', i18n.language === 'ur' ? 'ur' : 'en')
@@ -261,20 +266,25 @@ export default function RegisterDoctorPage() {
   const fileInput = (field, labelText, accept, onChange) => (
     <FormField id={field} label={labelText} error={errors[field]}>
       <input id={field} type="file" accept={accept} className="form-control" onChange={onChange} />
-      {previews[field] && accept.includes('image') && (
+      {previews[field] && accept.includes('image') && files[field]
+        && browserCanShowImage(files[field].name) && (
         <img src={previews[field]} alt="" className="upload-preview" />
       )}
-      {previews[field] && accept.includes('video') && (
+      {previews[field] && accept.includes('video') && files[field]
+        && browserCanPlayVideo(files[field].name) && (
         // eslint-disable-next-line jsx-a11y/media-has-caption
         <video src={previews[field]} className="upload-preview" controls muted playsInline />
       )}
+      {files[field] && <small className="text-muted d-block mt-1">{files[field].name}</small>}
     </FormField>
   )
 
-  const specializationName = label(lookups.specializations.find(
-    (item) => String(item.id) === String(form.specialization_id),
-  ))
-  const cityName = label(lookups.cities.find((item) => String(item.id) === String(form.city_id)))
+  const specializationName = form.specialization_id === 'other'
+    ? form.custom_specialization
+    : label(lookups.specializations.find(
+      (item) => String(item.id) === String(form.specialization_id),
+    ))
+  const cityName = form.city_name
 
   return (
     <main className="container auth-page">
@@ -332,7 +342,7 @@ export default function RegisterDoctorPage() {
 
             {step === 1 && (
               <>
-                {fileInput('profile_picture', t('profilePicture'), 'image/jpeg,image/png,image/webp', onFile('profile_picture', 2))}
+                {fileInput('profile_picture', t('profilePicture'), IMAGE_ACCEPT, onFile('profile_picture', 2))}
                 <div className="row">
                   <div className="col-md-6">
                     <FormField id="name_ur" label={t('nameUr')} error={errors.name_ur}>
@@ -347,8 +357,17 @@ export default function RegisterDoctorPage() {
                         {lookups.specializations.map((item) => (
                           <option key={item.id} value={item.id}>{label(item)}</option>
                         ))}
+                        <option value="other">{t('otherSpecialization')}</option>
                       </select>
                     </FormField>
+                    {form.specialization_id === 'other' && (
+                      <FormField id="custom_specialization" label={t('customSpecialization')}
+                        error={errors.custom_specialization}>
+                        <input id="custom_specialization" className="form-control"
+                          placeholder={t('customSpecializationPlaceholder')}
+                          value={form.custom_specialization} onChange={update('custom_specialization')} required />
+                      </FormField>
+                    )}
                   </div>
                   <div className="col-md-6">
                     <FormField id="qualifications" label={t('qualifications')} error={errors.qualifications}>
@@ -396,22 +415,26 @@ export default function RegisterDoctorPage() {
                     </FormField>
                   </div>
                   <div className="col-md-6">
+                    <FormField id="city_name" label={t('city')} error={errors.city_id || errors.city_name}>
+                      <CityTypeahead
+                        id="city_name"
+                        value={form.city_id}
+                        text={form.city_name}
+                        onSelect={(city, typed) => setForm((current) => ({
+                          ...current,
+                          city_id: city ? city.id : '',
+                          city_name: typed,
+                          ...(city ? { province_id: String(city.province_id) } : {}),
+                        }))}
+                      />
+                    </FormField>
+                  </div>
+                  <div className="col-md-6">
                     <FormField id="province_id" label={t('province')} error={errors.province_id}>
                       <select id="province_id" className="form-select"
                         value={form.province_id} onChange={update('province_id')} required>
                         <option value="">{t('selectProvince')}</option>
                         {lookups.provinces.map((item) => (
-                          <option key={item.id} value={item.id}>{label(item)}</option>
-                        ))}
-                      </select>
-                    </FormField>
-                  </div>
-                  <div className="col-md-6">
-                    <FormField id="city_id" label={t('city')} error={errors.city_id}>
-                      <select id="city_id" className="form-select"
-                        value={form.city_id} onChange={update('city_id')} required>
-                        <option value="">{t('selectCity')}</option>
-                        {cities.map((item) => (
                           <option key={item.id} value={item.id}>{label(item)}</option>
                         ))}
                       </select>
@@ -486,8 +509,8 @@ export default function RegisterDoctorPage() {
                     )
                   })}
                 </fieldset>
-                {fileInput('clinic_image', t('clinicImage'), 'image/jpeg,image/png,image/webp', onFile('clinic_image', 5))}
-                {fileInput('clinic_video', t('clinicVideo'), 'video/mp4', onVideo)}
+                {fileInput('clinic_image', t('clinicImage'), IMAGE_ACCEPT, onFile('clinic_image', 5))}
+                {fileInput('clinic_video', t('clinicVideo'), VIDEO_ACCEPT, onVideo)}
               </>
             )}
 
@@ -506,17 +529,8 @@ export default function RegisterDoctorPage() {
                     ))}
                   </select>
                 </FormField>
-                {selectedMethod && (
-                  selectedMethod.account_number ? (
-                    <div className="payment-account">
-                      <div><strong>{t('accountNumber')}:</strong> <span dir="ltr">{selectedMethod.account_number}</span></div>
-                      <div><strong>{t('accountTitle')}:</strong> {selectedMethod.account_title}</div>
-                    </div>
-                  ) : (
-                    <div className="alert alert-warning" role="status">{t('paymentAccountSoon')}</div>
-                  )
-                )}
-                {fileInput('payment_screenshot', t('paymentScreenshot'), 'image/jpeg,image/png,image/webp', onFile('payment_screenshot', 5))}
+                <PaymentAccountBox method={selectedMethod} />
+                {fileInput('payment_screenshot', t('paymentScreenshot'), IMAGE_ACCEPT, onFile('payment_screenshot', 5))}
               </>
             )}
 

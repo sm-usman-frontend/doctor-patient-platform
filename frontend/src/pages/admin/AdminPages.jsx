@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import api, { extractErrors } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
 import FormField, { FormAlert } from '../../components/FormField'
+import { browserCanShowImage, browserCanPlayVideo } from '../../utils/media'
 
 const DAYS = ['daySunday', 'dayMonday', 'dayTuesday', 'dayWednesday', 'dayThursday', 'dayFriday', 'daySaturday']
 
@@ -226,15 +227,29 @@ function Screenshot({ paymentId }) {
   const [url, setUrl] = useState('')
   const [zoom, setZoom] = useState(false)
   const [error, setError] = useState('')
+  const [displayable, setDisplayable] = useState(true)
   useEffect(() => {
     let objectUrl = ''
     api.get(`/admin/payments/${paymentId}/screenshot`, { responseType: 'blob' })
-      .then((response) => { objectUrl = URL.createObjectURL(response.data); setUrl(objectUrl) })
+      .then((response) => {
+        objectUrl = URL.createObjectURL(response.data)
+        setDisplayable(['image/jpeg', 'image/png', 'image/webp', 'image/gif',
+          'image/bmp', 'image/svg+xml', 'image/avif'].includes(response.data.type))
+        setUrl(objectUrl)
+      })
       .catch((err) => setError(extractErrors(err, t('genericError')).message))
     return () => { if (objectUrl) URL.revokeObjectURL(objectUrl) }
   }, [paymentId, t])
   if (error) return <FormAlert message={error} />
   if (!url) return <p>{t('loading')}</p>
+  if (!displayable) {
+    return (
+      <p>
+        <a className="btn btn-outline-teal btn-sm" href={url} download>{t('openFile')}</a>
+        <small className="text-muted d-block mt-1">{t('mediaNotPlayable')}</small>
+      </p>
+    )
+  }
   return (
     <figure>
       <button type="button" className="screenshot-button" onClick={() => setZoom(!zoom)}
@@ -309,7 +324,7 @@ export function AdminDoctorDetailPage() {
       {notice && <div className="alert alert-success" role="status">{notice}</div>}
       <div className="admin-card">
         <div className="d-flex flex-wrap gap-3 align-items-start">
-          {doctor.profile_image_url && <img className="doctor-photo" src={doctor.profile_image_url} alt="" loading="lazy" width="110" height="110" />}
+          {doctor.profile_image_url && browserCanShowImage(doctor.profile_image_url) && <img className="doctor-photo" src={doctor.profile_image_url} alt="" loading="lazy" width="110" height="110" />}
           <div>
             <h3>{ur && doctor.name_ur ? doctor.name_ur : doctor.name} <StatusBadge status={doctor.status} /></h3>
             <p>{ur && doctor.specialization_ur ? doctor.specialization_ur : doctor.specialization}
@@ -343,10 +358,12 @@ export function AdminDoctorDetailPage() {
           ))}</ul>
         ) : <p>{t('noData')}</p>}
 
-        {doctor.clinic_image_url && <img className="clinic-media" src={doctor.clinic_image_url} alt="" loading="lazy" />}
-        {doctor.clinic_video_url && (
-          <video className="clinic-media" src={doctor.clinic_video_url} controls preload="metadata" />
-        )}
+        {doctor.clinic_image_url && (browserCanShowImage(doctor.clinic_image_url)
+          ? <img className="clinic-media" src={doctor.clinic_image_url} alt="" loading="lazy" />
+          : <p><a href={doctor.clinic_image_url} target="_blank" rel="noreferrer">{t('openFile')}</a></p>)}
+        {doctor.clinic_video_url && (browserCanPlayVideo(doctor.clinic_video_url)
+          ? <video className="clinic-media" src={doctor.clinic_video_url} controls preload="metadata" />
+          : <p><a href={doctor.clinic_video_url} target="_blank" rel="noreferrer">{t('openFile')}</a></p>)}
 
         <h4 className="mt-4">{t('payments')}</h4>
         {doctor.payments?.length ? (

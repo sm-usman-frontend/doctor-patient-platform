@@ -20,7 +20,7 @@ use Throwable;
 
 class DoctorRegistrationService
 {
-    public function __construct(private ImageSanitizer $images) {}
+    public function __construct(private ImageSanitizer $images, private CatalogResolver $catalog) {}
 
     /**
      * Doctor register karo. Files pehle store hoti hain, phir DB transaction
@@ -54,8 +54,16 @@ class DoctorRegistrationService
                     'status' => 'active',
                 ]);
 
-                $specialization = Specialization::find($data['specialization_id']);
-                $city = City::find($data['city_id']);
+                // List se select ya apni marzi ka custom naam, dono chalte hain.
+                $specialization = $this->catalog->resolveSpecialization(
+                    isset($data['specialization_id']) ? (int) $data['specialization_id'] : null,
+                    $data['custom_specialization'] ?? null,
+                );
+                $city = $this->catalog->resolveCity(
+                    isset($data['city_id']) ? (int) $data['city_id'] : null,
+                    $data['city_name'] ?? null,
+                    (int) $data['province_id'],
+                );
                 $province = Province::find($data['province_id']);
 
                 // search_text naam, specialization aur city ke tamam
@@ -74,13 +82,13 @@ class DoctorRegistrationService
                     'user_id' => $user->id,
                     'name' => $data['name'],
                     'name_ur' => $data['name_ur'] ?? null,
-                    'specialization_id' => $data['specialization_id'],
+                    'specialization_id' => $specialization->id,
                     'qualifications' => $data['qualifications'],
                     'pmdc_number' => $data['pmdc_number'] ?? null,
                     'experience_years' => $data['experience_years'],
                     'clinic_name' => $data['clinic_name'] ?? null,
                     'address' => $data['address'],
-                    'city_id' => $data['city_id'],
+                    'city_id' => $city->id,
                     'province_id' => $data['province_id'],
                     'fee' => $data['fee'] ?? null,
                     'about' => $data['about'],
@@ -155,8 +163,12 @@ class DoctorRegistrationService
         if (! $file) {
             return null;
         }
-        // store() khud random hash naam deta hai.
-        $path = $file->store($folder, 'public');
+        // Random naam, extension asal MIME type se (mp4/mov/webm/...).
+        $extension = \App\Support\MediaTypes::videoExtension(
+            $file->getMimeType(), $file->getClientOriginalExtension()
+        );
+        $path = trim($folder, '/').'/'.Str::random(48).'.'.$extension;
+        Storage::disk('public')->putFileAs(dirname($path), $file, basename($path));
         $stored[] = ['public', $path];
 
         return $path;

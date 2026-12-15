@@ -423,3 +423,29 @@ a{color:var(--teal-dark)}
 
 .back-arrow{display:inline-block}
 [dir="rtl"] .back-arrow{transform:scaleX(-1)}
+
+/* Login/Register chooser cards */
+.role-chooser-card{display:flex;flex-direction:column;align-items:center;gap:.35rem;height:100%;
+  padding:1.6rem 1rem;border:2px solid var(--border);border-radius:16px;background:#fff;
+  color:var(--navy);text-decoration:none;transition:border-color .15s,box-shadow .15s,transform .15s}
+.role-chooser-card:hover,.role-chooser-card:focus-visible{border-color:var(--teal);
+  box-shadow:0 10px 24px rgba(14,154,167,.18);transform:translateY(-2px);color:var(--navy)}
+.role-chooser-card strong{font-size:1.15rem}
+.role-chooser-card small{color:var(--ink-soft)}
+.role-chooser-icon{font-size:2.4rem;line-height:1}
+
+/* City typeahead */
+.city-typeahead{position:relative}
+.city-suggestions{position:absolute;inset-inline:0;top:calc(100% + 4px);z-index:60;list-style:none;
+  margin:0;padding:.3rem;background:#fff;border:1px solid var(--border);border-radius:12px;
+  box-shadow:0 14px 34px rgba(16,42,67,.18);max-height:280px;overflow:auto}
+.city-suggestions li button{display:flex;width:100%;text-align:start;background:none;border:0;
+  padding:.5rem .6rem;border-radius:8px;color:var(--navy)}
+.city-suggestions li button:hover,.city-suggestions li.active button{background:var(--mint)}
+.city-suggestion-main{display:flex;flex-direction:column;min-width:0}
+.city-suggestion-main small{color:var(--ink-soft)}
+.city-suggestion-empty{padding:.6rem;color:var(--ink-soft)}
+
+/* Payment account box copy rows */
+.payment-account-row{display:flex;align-items:center;justify-content:space-between;gap:.8rem;
+  flex-wrap:wrap;padding:.3rem 0}

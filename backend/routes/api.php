@@ -23,6 +23,8 @@ Route::prefix('v1')->group(function () {
     // Public dropdown data, doctor registration ke liye.
     Route::get('/provinces', [LookupController::class, 'provinces']);
     Route::get('/cities', [LookupController::class, 'cities']);
+    Route::get('/cities/suggestions', [LookupController::class, 'cities'])
+        ->middleware('throttle:suggestions');
     Route::get('/specializations', [LookupController::class, 'specializations']);
     Route::get('/settings/payment-methods', [SettingsController::class, 'paymentMethods']);
 

@@ -83,13 +83,15 @@ class DoctorRegistrationPhase3Test extends TestCase
 
     public function test_payment_methods_come_from_settings_table(): void
     {
-        // Seed ke baad account khali hain, koi fake number nahi aana chahiye.
+        // Seed ke baad hacker ke diye hue asal account aate hain.
         $this->getJson('/api/v1/settings/payment-methods')
             ->assertOk()
             ->assertJsonPath('data.fee', 1000)
             ->assertJsonPath('data.methods.0.key', 'easypaisa')
-            ->assertJsonPath('data.methods.0.account_number', '')
-            ->assertJsonPath('data.methods.1.key', 'jazzcash');
+            ->assertJsonPath('data.methods.0.account_number', '03148009273')
+            ->assertJsonPath('data.methods.0.account_title', 'USMAN ABBAS QURESHI')
+            ->assertJsonPath('data.methods.1.key', 'jazzcash')
+            ->assertJsonPath('data.methods.1.account_number', '03205584403');
 
         DB::table('settings')->where('key', 'easypaisa_account_number')->update(['value' => '03001234567']);
         DB::table('settings')->where('key', 'easypaisa_account_title')->update(['value' => 'Test Title']);

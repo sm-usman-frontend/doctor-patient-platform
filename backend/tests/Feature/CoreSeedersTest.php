@@ -16,7 +16,7 @@ class CoreSeedersTest extends TestCase
         $this->seed(DatabaseSeeder::class);
 
         $this->assertSame(7, DB::table('provinces')->count());
-        $this->assertSame(21, DB::table('cities')->count());
+        $this->assertGreaterThanOrEqual(300, DB::table('cities')->count());
         $this->assertSame(20, DB::table('specializations')->count());
         $this->assertDatabaseHas('city_aliases', ['normalized_alias' => 'پشاور']);
         $this->assertDatabaseHas('specialization_aliases', ['normalized_alias' => 'dil']);

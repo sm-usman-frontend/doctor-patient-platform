@@ -8,6 +8,8 @@ import SearchBox from '../../components/SearchBox'
 import Seo from '../../components/Seo'
 import { siteUrl } from '../../utils/siteUrl'
 import DeleteAccountCard from '../../components/DeleteAccountCard'
+import CityTypeahead from '../../components/CityTypeahead'
+import { browserCanShowImage, browserCanPlayVideo } from '../../utils/media'
 
 const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0]
 const DAY_KEYS = ['daySunday', 'dayMonday', 'dayTuesday', 'dayWednesday', 'dayThursday', 'dayFriday', 'daySaturday']
@@ -57,7 +59,7 @@ export function DoctorCard({ doctor }) {
   const ur = i18n.language === 'ur'
   return (
     <article className="doctor-card">
-      {doctor.profile_image_url ? (
+      {doctor.profile_image_url && browserCanShowImage(doctor.profile_image_url) ? (
         <img className="doctor-card-photo" src={doctor.profile_image_url} alt={doctorName(doctor, ur)} loading="lazy" width="96" height="96" />
       ) : (
         <div className="doctor-card-photo doctor-card-placeholder" aria-hidden="true">🩺</div>
@@ -205,6 +207,7 @@ export function DoctorsListingPage({ landingType = null }) {
   const [applied, setApplied] = useState(filters)
   const [page, setPage] = useState(1)
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const [cityText, setCityText] = useState('')
   const appliedKey = useRef(JSON.stringify(filters))
   const landingAppliedKey = useRef('')
 
@@ -316,9 +319,9 @@ export function DoctorsListingPage({ landingType = null }) {
     applyFilters({ ...applied, q: removeMatchedPart(applied.q, matched) })
   }
 
-  const cities = (lookups.data?.cities || []).filter(
-    (city) => !filters.province_id || String(city.province_id) === String(filters.province_id),
-  )
+  const selectedCity = (lookups.data?.cities || [])
+    .find((city) => String(city.id) === String(filters.city_id))
+  const cityInputText = cityText || (selectedCity ? localizedName(selectedCity, ur) : '')
   const doctors = listing.data?.data || []
   const landingName = landingItem ? localizedName(landingItem, ur) : ''
   const landingPath = landingType ? `/doctors/${landingType}/${landingSlug}` : '/doctors'
@@ -407,13 +410,21 @@ export function DoctorsListingPage({ landingType = null }) {
               </select>
             </FormField>
             <FormField id="filter-city" label={t('city')}>
-              <select id="filter-city" className="form-select" value={filters.city_id}
-                onChange={update('city_id')}>
-                <option value="">{t('allCities')}</option>
-                {cities.map((item) => (
-                  <option key={item.id} value={item.id}>{localizedName(item, ur)}</option>
-                ))}
-              </select>
+              <CityTypeahead
+                id="filter-city"
+                value={filters.city_id}
+                text={cityInputText}
+                allowCustom={false}
+                placeholder={t('allCities')}
+                onSelect={(city, typed) => {
+                  setCityText(typed)
+                  setFilters((current) => ({
+                    ...current,
+                    city_id: city ? String(city.id) : '',
+                    ...(city ? { province_id: String(city.province_id) } : {}),
+                  }))
+                }}
+              />
             </FormField>
             <div className="row g-2">
               <div className="col-6">
@@ -763,7 +774,7 @@ export function PublicDoctorProfilePage() {
       />
       <Link to="/doctors"><span className="back-arrow" aria-hidden="true">←</span> {t('backToListing')}</Link>
       <section className="admin-card doctor-profile-header mt-3">
-        {doctor.profile_image_url ? (
+        {doctor.profile_image_url && browserCanShowImage(doctor.profile_image_url) ? (
           <img className="doctor-profile-photo" src={doctor.profile_image_url}
             alt={doctorName(doctor, ur)} width="170" height="170" />
         ) : (
@@ -860,12 +871,18 @@ export function PublicDoctorProfilePage() {
       {(doctor.clinic_image_url || doctor.clinic_video_url) && (
         <section className="admin-card">
           <h2 className="admin-title">{t('clinicMediaSection')}</h2>
-          {doctor.clinic_image_url && (
+          {doctor.clinic_image_url && (browserCanShowImage(doctor.clinic_image_url) ? (
             <img className="clinic-media" src={doctor.clinic_image_url} alt={doctor.clinic_name || t('clinicSection')} loading="lazy" />
-          )}
-          {doctor.clinic_video_url && (
+          ) : (
+            <p><a href={doctor.clinic_image_url} target="_blank" rel="noreferrer">{t('openFile')}</a>
+              <small className="text-muted d-block">{t('mediaNotPlayable')}</small></p>
+          ))}
+          {doctor.clinic_video_url && (browserCanPlayVideo(doctor.clinic_video_url) ? (
             <video className="clinic-media" src={doctor.clinic_video_url} controls preload="metadata" />
-          )}
+          ) : (
+            <p><a href={doctor.clinic_video_url} target="_blank" rel="noreferrer">{t('openFile')}</a>
+              <small className="text-muted d-block">{t('mediaNotPlayable')}</small></p>
+          ))}
         </section>
       )}
 

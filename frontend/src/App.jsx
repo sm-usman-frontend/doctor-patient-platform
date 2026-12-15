@@ -7,6 +7,7 @@ import HomePage from './pages/HomePage'
 import LoginPage from './pages/LoginPage'
 import RegisterPatientPage from './pages/RegisterPatientPage'
 import RegisterDoctorPage from './pages/RegisterDoctorPage'
+import RoleChooserPage from './pages/RoleChooserPage'
 import ForgotPasswordPage from './pages/ForgotPasswordPage'
 import ResetPasswordPage from './pages/ResetPasswordPage'
 import DashboardPage from './pages/DashboardPage'
@@ -85,8 +86,8 @@ function Header() {
             </>
           ) : (
             <>
-              <NavLink to="/patient/login">{t('login')}</NavLink>
-              <NavLink to="/patient/register">{t('register')}</NavLink>
+              <NavLink to="/login">{t('login')}</NavLink>
+              <NavLink to="/register">{t('register')}</NavLink>
             </>
           )}
         </nav>
@@ -237,7 +238,8 @@ export default function App() {
         <Route path="/patient/login" element={<LoginPage role="user" />} />
         <Route path="/doctor/register" element={<RegisterDoctorPage />} />
         <Route path="/doctor/login" element={<LoginPage role="doctor" />} />
-        <Route path="/login" element={<Navigate to="/patient/login" replace />} />
+        <Route path="/login" element={<RoleChooserPage mode="login" />} />
+        <Route path="/register" element={<RoleChooserPage mode="register" />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/patient/dashboard" element={(

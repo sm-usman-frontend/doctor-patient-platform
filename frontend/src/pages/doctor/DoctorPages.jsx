@@ -4,6 +4,12 @@ import { useTranslation } from 'react-i18next'
 import api, { extractErrors } from '../../api/client'
 import FormField, { FormAlert } from '../../components/FormField'
 import DeleteAccountCard from '../../components/DeleteAccountCard'
+import CityTypeahead from '../../components/CityTypeahead'
+import PaymentAccountBox from '../../components/PaymentAccountBox'
+import {
+  IMAGE_ACCEPT, VIDEO_ACCEPT, isImageFile, isVideoFile,
+  browserCanShowImage, browserCanPlayVideo,
+} from '../../utils/media'
 
 const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0]
 const DAY_KEYS = ['daySunday', 'dayMonday', 'dayTuesday', 'dayWednesday', 'dayThursday', 'dayFriday', 'daySaturday']
@@ -253,11 +259,11 @@ export function DoctorProfilePage() {
   const dashboard = useDashboard()
   const profile = useLoad(async () => (await api.get('/doctor/profile')).data.data)
   const lookups = useLoad(async () => {
-    const [provinces, cities, specializations] = await Promise.all([
-      api.get('/provinces'), api.get('/cities'), api.get('/specializations'),
+    const [provinces, specializations] = await Promise.all([
+      api.get('/provinces'), api.get('/specializations'),
     ])
     return {
-      provinces: provinces.data.data, cities: cities.data.data,
+      provinces: provinces.data.data,
       specializations: specializations.data.data,
     }
   })
@@ -286,17 +292,22 @@ export function DoctorProfilePage() {
     try {
       const payload = {
         name: values.name, name_ur: values.name_ur || null, phone: values.phone,
-        specialization_id: Number(values.specialization_id), qualifications: values.qualifications,
+        specialization_id: values.specialization_id === 'other' ? null : Number(values.specialization_id),
+        custom_specialization: values.specialization_id === 'other'
+          ? (values.custom_specialization || '').trim() : null,
+        qualifications: values.qualifications,
         pmdc_number: values.pmdc_number || null, experience_years: Number(values.experience_years),
         clinic_name: values.clinic_name || null, address: values.address,
-        city_id: Number(values.city_id), province_id: Number(values.province_id),
+        city_id: values.city_id ? Number(values.city_id) : null,
+        city_name: values.city_id ? null : (values.city_name || values.city || '').trim(),
+        province_id: Number(values.province_id),
         fee: values.fee === '' || values.fee === null ? null : Number(values.fee),
         about: values.about, about_ur: values.about_ur || null,
         consultation_in_clinic: Boolean(values.consultation_in_clinic),
         consultation_online: Boolean(values.consultation_online),
       }
       const response = await api.put('/doctor/profile', payload)
-      setForm(response.data.data)
+      setForm({ ...response.data.data, city_name: response.data.data.city })
       setNotice(t('profileSaved'))
     } catch (err) {
       const extracted = extractErrors(err, t('genericError'))
@@ -304,8 +315,6 @@ export function DoctorProfilePage() {
     } finally { setBusy(false) }
   }
 
-  const cities = (lookups.data?.cities || [])
-    .filter((city) => String(city.province_id) === String(values.province_id))
 
   return (
     <DoctorLayout title={t('editProfile')} dashboard={dashboard.data}>
@@ -340,8 +349,18 @@ export function DoctorProfilePage() {
                 {(lookups.data?.specializations || []).map((item) => (
                   <option key={item.id} value={item.id}>{label(item)}</option>
                 ))}
+                <option value="other">{t('otherSpecialization')}</option>
               </select>
             </FormField>
+            {values.specialization_id === 'other' && (
+              <FormField id="doc-custom-spec" label={t('customSpecialization')}
+                error={errors.custom_specialization}>
+                <input id="doc-custom-spec" className="form-control"
+                  placeholder={t('customSpecializationPlaceholder')}
+                  value={values.custom_specialization || ''}
+                  onChange={update('custom_specialization')} required />
+              </FormField>
+            )}
           </div>
           <div className="col-md-6">
             <FormField id="doc-qual" label={t('qualifications')} error={errors.qualifications}>
@@ -377,20 +396,25 @@ export function DoctorProfilePage() {
             </FormField>
           </div>
           <div className="col-md-6">
+            <FormField id="doc-city" label={t('city')} error={errors.city_id || errors.city_name}>
+              <CityTypeahead
+                id="doc-city"
+                value={values.city_id}
+                text={values.city_name ?? values.city ?? ''}
+                onSelect={(city, typed) => setForm({
+                  ...values,
+                  city_id: city ? city.id : '',
+                  city_name: typed,
+                  ...(city ? { province_id: String(city.province_id) } : {}),
+                })}
+              />
+            </FormField>
+          </div>
+          <div className="col-md-6">
             <FormField id="doc-province" label={t('province')} error={errors.province_id}>
               <select id="doc-province" className="form-select" value={values.province_id || ''}
                 onChange={update('province_id')} required>
                 {(lookups.data?.provinces || []).map((item) => (
-                  <option key={item.id} value={item.id}>{label(item)}</option>
-                ))}
-              </select>
-            </FormField>
-          </div>
-          <div className="col-md-6">
-            <FormField id="doc-city" label={t('city')} error={errors.city_id}>
-              <select id="doc-city" className="form-select" value={values.city_id || ''}
-                onChange={update('city_id')} required>
-                {cities.map((item) => (
                   <option key={item.id} value={item.id}>{label(item)}</option>
                 ))}
               </select>
@@ -530,8 +554,8 @@ function MediaCard({ type, labelKey, currentUrl, isVideo, maxMb, onChanged }) {
     const selected = event.target.files?.[0]
     setMessage(''); setNotice('')
     if (!selected) return
-    if (isVideo && selected.type !== 'video/mp4') { setMessage(t('errVideoType')); return }
-    if (!isVideo && !['image/jpeg', 'image/png', 'image/webp'].includes(selected.type)) {
+    if (isVideo && !isVideoFile(selected)) { setMessage(t('errVideoType')); return }
+    if (!isVideo && !isImageFile(selected)) {
       setMessage(t('errImageType')); return
     }
     if (selected.size > maxMb * 1024 * 1024) {
@@ -547,7 +571,8 @@ function MediaCard({ type, labelKey, currentUrl, isVideo, maxMb, onChanged }) {
         }
         setFile(selected); setPreview(url)
       }
-      video.onerror = () => { setMessage(t('errVideoRead')); URL.revokeObjectURL(url) }
+      // Browser duration na parh sakay to reject nahi, server check karega.
+      video.onerror = () => { setFile(selected); setPreview(url) }
       video.src = url
       return
     }
@@ -588,10 +613,17 @@ function MediaCard({ type, labelKey, currentUrl, isVideo, maxMb, onChanged }) {
         <FormAlert message={message} />
         {notice && <div className="alert alert-success" role="status">{notice}</div>}
         {shown && (isVideo
-          ? <video className="upload-preview" src={shown} controls preload="metadata" />
-          : <img className="upload-preview" src={shown} alt="" />)}
+          ? (browserCanPlayVideo(file?.name || currentUrl)
+            ? <video className="upload-preview" src={shown} controls preload="metadata" />
+            : <p><a href={shown} target="_blank" rel="noreferrer">{t('openFile')}</a>
+              <small className="text-muted d-block">{t('mediaNotPlayable')}</small></p>)
+          : (browserCanShowImage(file?.name || currentUrl)
+            ? <img className="upload-preview" src={shown} alt="" />
+            : <p><a href={shown} target="_blank" rel="noreferrer">{t('openFile')}</a>
+              <small className="text-muted d-block">{t('mediaNotPlayable')}</small></p>))}
+        {file && <small className="text-muted d-block mt-1">{file.name}</small>}
         <input type="file" className="form-control mt-2" aria-label={t(labelKey)}
-          accept={isVideo ? 'video/mp4' : 'image/jpeg,image/png,image/webp'} onChange={choose} />
+          accept={isVideo ? VIDEO_ACCEPT : IMAGE_ACCEPT} onChange={choose} />
         <div className="d-flex gap-2 mt-2">
           <button type="button" className="btn btn-teal btn-sm" disabled={busy || !file} onClick={upload}>
             {t('changeMedia')}
@@ -765,7 +797,7 @@ export function DoctorResubscriptionPage() {
     const selectedFile = event.target.files?.[0]
     setMessage('')
     if (!selectedFile) return
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(selectedFile.type)) {
+    if (!isImageFile(selectedFile)) {
       setMessage(t('errImageType')); return
     }
     if (selectedFile.size > 5 * 1024 * 1024) {
@@ -827,20 +859,15 @@ export function DoctorResubscriptionPage() {
                 </label>
               ))}
             </fieldset>
-            {selected && (selected.account_number ? (
-              <div className="payment-account">
-                <p className="mb-1"><strong>{selected.name}</strong></p>
-                <p className="mb-1">{t('accountNumber')}: <strong>{selected.account_number}</strong></p>
-                <p className="mb-0">{t('accountTitle')}: <strong>{selected.account_title}</strong></p>
-              </div>
-            ) : (
-              <div className="alert alert-warning" role="status">{t('paymentAccountSoonRenewal')}</div>
-            ))}
+            <PaymentAccountBox method={selected} />
             <FormField id="renewal-screenshot" label={t('paymentScreenshot')}>
               <input id="renewal-screenshot" type="file" className="form-control"
-                accept="image/jpeg,image/png,image/webp" onChange={choose} />
+                accept={IMAGE_ACCEPT} onChange={choose} />
             </FormField>
-            {preview && <img className="upload-preview mb-3" src={preview} alt={t('paymentScreenshot')} />}
+            {preview && file && browserCanShowImage(file.name) && (
+              <img className="upload-preview mb-3" src={preview} alt={t('paymentScreenshot')} />
+            )}
+            {file && <small className="text-muted d-block mb-3">{file.name}</small>}
             <div className="d-flex flex-wrap gap-2">
               <button type="submit" className="btn btn-teal" disabled={busy}>
                 {busy ? t('pleaseWait') : t('submitResubscription')}

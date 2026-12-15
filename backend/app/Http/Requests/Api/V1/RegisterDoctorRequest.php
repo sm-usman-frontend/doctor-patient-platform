@@ -2,9 +2,9 @@
 
 namespace App\Http\Requests\Api\V1;
 
-use App\Models\City;
 use App\Services\AvailabilityValidator;
 use App\Services\VideoDurationChecker;
+use App\Support\MediaTypes;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Http\UploadedFile;
 
@@ -36,7 +36,7 @@ class RegisterDoctorRequest extends ApiFormRequest
         }
 
         // Khali optional fields null kar do taake validation saaf rahe.
-        foreach (['name_ur', 'pmdc_number', 'clinic_name', 'fee', 'about_ur', 'payment_method'] as $field) {
+        foreach (['name_ur', 'pmdc_number', 'clinic_name', 'fee', 'about_ur', 'payment_method', 'city_name', 'custom_specialization', 'specialization_id', 'city_id'] as $field) {
             if ($this->input($field) === '') {
                 $merge[$field] = null;
             }
@@ -49,7 +49,6 @@ class RegisterDoctorRequest extends ApiFormRequest
 
     public function rules(): array
     {
-        $image = ['nullable', 'file', 'mimetypes:image/jpeg,image/png,image/webp'];
 
         return [
             'name' => ['required', 'string', 'max:255'],
@@ -60,13 +59,15 @@ class RegisterDoctorRequest extends ApiFormRequest
             'password' => $this->passwordRules(),
             'password_confirmation' => ['required', 'string'],
             'preferred_locale' => ['nullable', 'in:en,ur'],
-            'specialization_id' => ['required', 'integer', 'exists:specializations,id'],
+            'specialization_id' => ['nullable', 'integer', 'exists:specializations,id', 'required_without:custom_specialization'],
+            'custom_specialization' => ['nullable', 'string', 'max:100', 'required_without:specialization_id'],
             'qualifications' => ['required', 'string', 'max:255'],
             'pmdc_number' => ['nullable', 'string', 'max:50'],
             'experience_years' => ['required', 'integer', 'min:0', 'max:70'],
             'clinic_name' => ['nullable', 'string', 'max:255'],
             'address' => ['required', 'string', 'max:1000'],
-            'city_id' => ['required', 'integer', 'exists:cities,id'],
+            'city_id' => ['nullable', 'integer', 'exists:cities,id', 'required_without:city_name'],
+            'city_name' => ['nullable', 'string', 'max:100', 'required_without:city_id'],
             'province_id' => ['required', 'integer', 'exists:provinces,id'],
             'fee' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             'about' => ['required', 'string', 'max:1000'],
@@ -80,20 +81,21 @@ class RegisterDoctorRequest extends ApiFormRequest
             'availability.*.end_time' => ['required', 'date_format:H:i'],
             'availability.*.is_active' => ['nullable', 'boolean'],
 
-            'profile_picture' => [...$image, 'max:2048'],
-            'clinic_image' => [...$image, 'max:5120'],
-            'clinic_video' => ['nullable', 'file', 'mimetypes:video/mp4', 'max:10240'],
+            'profile_picture' => [...MediaTypes::imageRules(), 'max:2048'],
+            'clinic_image' => [...MediaTypes::imageRules(), 'max:5120'],
+            'clinic_video' => [...MediaTypes::videoRules(), 'max:10240'],
             'payment_method' => ['nullable', 'in:easypaisa,jazzcash', 'required_with:payment_screenshot'],
-            'payment_screenshot' => [...$image, 'max:5120'],
+            'payment_screenshot' => [...MediaTypes::imageRules(), 'max:5120'],
         ];
     }
 
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator) {
-            // City usi province ka hona chahiye.
-            if (! $validator->errors()->hasAny(['city_id', 'province_id'])) {
-                $city = City::find($this->integer('city_id'));
+            // City usi province ka hona chahiye (custom city naam
+            // CatalogResolver usi province mein banata hai).
+            if ($this->filled('city_id') && ! $validator->errors()->hasAny(['city_id', 'province_id'])) {
+                $city = \App\Models\City::find($this->integer('city_id'));
                 if ($city && $city->province_id !== $this->integer('province_id')) {
                     $validator->errors()->add('city_id', 'The selected city does not belong to the selected province.');
                 }
@@ -131,9 +133,9 @@ class RegisterDoctorRequest extends ApiFormRequest
         $duration = app(VideoDurationChecker::class)->durationSeconds($video);
         $max = (float) config('media.clinic_video_max_seconds', 15);
 
-        if ($duration === null) {
-            $validator->errors()->add('clinic_video', 'The clinic video could not be read. Please upload a valid MP4 video.');
-        } elseif ($duration > $max + 0.1) {
+        // Duration sirf tab check karo jab ffprobe parh sakay.
+        // Kuch formats ki duration nahi parhi jati, un par reject nahi.
+        if ($duration !== null && $duration > $max + 0.1) {
             $validator->errors()->add('clinic_video', 'The clinic video must not be longer than 15 seconds.');
         }
     }
