@@ -50,7 +50,7 @@ function ContactAdmin({ phone }) {
   const intl = internationalPhone(phone)
   return (
     <div className="d-flex flex-wrap gap-2 mt-3">
-      <a className="btn btn-teal" href={`tel:+${intl}`}>{t('callAdmin')}: {phone}</a>
+      <a className="btn btn-teal" href={`tel:+${intl}`}>{t('callAdmin')}: <span dir="ltr">{phone}</span></a>
       <a className="btn btn-outline-teal" href={`https://wa.me/${intl}`} target="_blank" rel="noreferrer">
         {t('whatsappAdmin')}
       </a>
@@ -115,7 +115,7 @@ function StatusScreen({ dashboard }) {
       <div className="admin-card text-center">
         <h2>{t('lockedTitle')}</h2>
         <p>{t('lockedText')}</p>
-        <p className="fw-bold">{t('contactAdmin')}: {dashboard.admin_contact_phone}</p>
+        <p className="fw-bold">{t('contactAdmin')}: <span dir="ltr">{dashboard.admin_contact_phone}</span></p>
         <div className="d-flex flex-wrap gap-2 justify-content-center">
           <Link className="btn btn-teal" to="/doctor/resubscription">{t('resubscription')}</Link>
           <Link className="btn btn-outline-teal" to="/doctor/messages">{t('adminMessages')}</Link>

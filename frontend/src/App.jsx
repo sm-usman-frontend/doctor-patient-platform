@@ -1,4 +1,5 @@
-import { Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { applyLanguage } from './i18n'
 import { dashboardPathFor, useAuth } from './auth/AuthContext'
@@ -45,6 +46,7 @@ function Header() {
   const { t, i18n } = useTranslation()
   const { user, logout } = useAuth()
   const navigate = useNavigate()
+    const [menuOpen, setMenuOpen] = useState(false)
 
   const changeLanguage = (language) => {
     i18n.changeLanguage(language)
@@ -59,39 +61,142 @@ function Header() {
   return (
     <header className="topbar">
       <Link className="brand text-decoration-none" to="/">
-        <span className="brand-mark" aria-hidden="true">+</span>
+        <img className="brand-logo" src="/logo.svg" alt="" width="38" height="38" />
         <span>{t('appName')}</span>
       </Link>
-      <nav className="topbar-nav">
-        <Link to="/">{t('home')}</Link>
-        <Link to="/doctors">{t('browseDoctors')}</Link>
-        {user ? (
-          <>
-            <Link to={dashboardPathFor(user)}>{t('dashboard')}</Link>
-            <button type="button" className="btn btn-outline-teal btn-sm" onClick={onLogout}>
-              {t('logout')}
-            </button>
-          </>
-        ) : (
-          <>
-            <Link to="/patient/login">{t('login')}</Link>
-            <Link to="/patient/register">{t('register')}</Link>
-          </>
-        )}
+      <div className="topbar-actions">
+        <nav className={`topbar-nav${menuOpen ? ' open' : ''}`} aria-label="Main" onClick={() => setMenuOpen(false)}>
+          <NavLink to="/" end>{t('home')}</NavLink>
+          <NavLink to="/doctors">{t('browseDoctors')}</NavLink>
+          {user ? (
+            <>
+              <NavLink to={dashboardPathFor(user)}>{t('dashboard')}</NavLink>
+              <button type="button" className="btn btn-outline-teal btn-sm" onClick={onLogout}>
+                {t('logout')}
+              </button>
+            </>
+          ) : (
+            <>
+              <NavLink to="/patient/login">{t('login')}</NavLink>
+              <NavLink to="/patient/register">{t('register')}</NavLink>
+            </>
+          )}
+        </nav>
         <div className="language-toggle" role="group" aria-label="Language">
           <button type="button" className={i18n.language === 'en' ? 'active' : ''}
             onClick={() => changeLanguage('en')}>EN</button>
           <button type="button" className={i18n.language === 'ur' ? 'active' : ''}
             onClick={() => changeLanguage('ur')}>اردو</button>
         </div>
-      </nav>
+        <button type="button" className="menu-toggle" aria-expanded={menuOpen}
+          aria-label={menuOpen ? t('closeMenu') : t('menu')}
+          onClick={() => setMenuOpen((open) => !open)}>
+          {menuOpen ? '✕' : '☰'}
+        </button>
+      </div>
     </header>
+  )
+}
+
+const CURRENT_YEAR = new Date().getFullYear()
+
+function Footer() {
+  const { t } = useTranslation()
+  return (
+    <footer className="site-footer">
+      <div className="footer-grid">
+        <div>
+          <Link className="brand text-decoration-none" to="/">
+            <img className="brand-logo" src="/logo.svg" alt="" width="38" height="38" />
+            <span>{t('appName')}</span>
+          </Link>
+          <p className="mt-3">{t('footerAbout')}</p>
+        </div>
+        <div>
+          <h3>{t('footerLinks')}</h3>
+          <ul className="footer-links">
+            <li><Link to="/">{t('home')}</Link></li>
+            <li><Link to="/doctors">{t('browseDoctors')}</Link></li>
+            <li><Link to="/patient/register">{t('registerAsPatient')}</Link></li>
+            <li><Link to="/patient/login">{t('loginAsPatient')}</Link></li>
+          </ul>
+        </div>
+        <div>
+          <h3>{t('doctorTitle')}</h3>
+          <ul className="footer-links">
+            <li><Link to="/doctor/register">{t('registerAsDoctor')}</Link></li>
+            <li><Link to="/doctor/login">{t('loginAsDoctor')}</Link></li>
+            <li><Link to="/admin/login">{t('adminLogin')}</Link></li>
+          </ul>
+        </div>
+      </div>
+      <p className="footer-disclaimer">{t('medicalDisclaimer')}</p>
+      <div className="footer-bottom">
+        <span>© {CURRENT_YEAR} {t('appName')}</span>
+        <span>{t('allRightsReserved')}</span>
+      </div>
+    </footer>
+  )
+}
+
+/**
+ * Animated splash: sirf session ki pehli dafa, 1.5-2 second.
+ * Click, Skip ya role button se foran band ho jata hai.
+ * Reduced motion walon ke liye splash bilkul nahi aata.
+ */
+function Splash() {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const [visible, setVisible] = useState(() => {
+    if (typeof window === 'undefined') return false
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false
+    return !sessionStorage.getItem('splashSeen')
+  })
+  const [leaving, setLeaving] = useState(false)
+
+  const dismiss = (path) => {
+    sessionStorage.setItem('splashSeen', '1')
+    setLeaving(true)
+    window.setTimeout(() => {
+      setVisible(false)
+      if (path) navigate(path)
+    }, 300)
+  }
+
+  useEffect(() => {
+    if (!visible) return undefined
+    const timer = window.setTimeout(() => dismiss(), 1800)
+    return () => window.clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible])
+
+  if (!visible) return null
+  return (
+    <div className={`splash${leaving ? ' leaving' : ''}`} role="dialog" aria-label={t('appName')}>
+      <div className="splash-inner">
+        <img className="splash-logo" src="/logo.svg" alt="" width="104" height="104" />
+        <h1>{t('appName')}</h1>
+        <p>{t('splashText')}</p>
+        <div className="splash-actions">
+          <button type="button" className="btn btn-accent" onClick={() => dismiss('/doctors')}>
+            {t('patientTitle')}
+          </button>
+          <button type="button" className="btn btn-outline-light" onClick={() => dismiss('/doctor/login')}>
+            {t('doctorTitle')}
+          </button>
+        </div>
+        <button type="button" className="splash-skip" onClick={() => dismiss()}>
+          {t('skip')}
+        </button>
+      </div>
+    </div>
   )
 }
 
 export default function App() {
   return (
     <div className="app-shell">
+      <Splash />
       <Header />
       <Routes>
         <Route path="/" element={<HomePage />} />
@@ -111,7 +216,7 @@ export default function App() {
           <ProtectedRoute role="doctor"><DoctorDashboardPage /></ProtectedRoute>
         )} />
         <Route path="/doctor/profile" element={(
-          <ProtectedRoute role="doctor"><PublicDoctorProfilePage /></ProtectedRoute>
+          <ProtectedRoute role="doctor"><DoctorProfilePage /></ProtectedRoute>
         )} />
         <Route path="/doctor/availability" element={(
           <ProtectedRoute role="doctor"><DoctorAvailabilityPage /></ProtectedRoute>
@@ -147,6 +252,7 @@ export default function App() {
         <Route path="/admin/settings" element={<ProtectedRoute role="admin"><AdminSettingsPage /></ProtectedRoute>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      <Footer />
     </div>
   )
 }

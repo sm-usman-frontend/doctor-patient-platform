@@ -309,7 +309,7 @@ export function AdminDoctorDetailPage() {
       {notice && <div className="alert alert-success" role="status">{notice}</div>}
       <div className="admin-card">
         <div className="d-flex flex-wrap gap-3 align-items-start">
-          {doctor.profile_image_url && <img className="doctor-photo" src={doctor.profile_image_url} alt="" />}
+          {doctor.profile_image_url && <img className="doctor-photo" src={doctor.profile_image_url} alt="" loading="lazy" width="110" height="110" />}
           <div>
             <h3>{ur && doctor.name_ur ? doctor.name_ur : doctor.name} <StatusBadge status={doctor.status} /></h3>
             <p>{ur && doctor.specialization_ur ? doctor.specialization_ur : doctor.specialization}
@@ -343,7 +343,7 @@ export function AdminDoctorDetailPage() {
           ))}</ul>
         ) : <p>{t('noData')}</p>}
 
-        {doctor.clinic_image_url && <img className="clinic-media" src={doctor.clinic_image_url} alt="" />}
+        {doctor.clinic_image_url && <img className="clinic-media" src={doctor.clinic_image_url} alt="" loading="lazy" />}
         {doctor.clinic_video_url && (
           <video className="clinic-media" src={doctor.clinic_video_url} controls preload="metadata" />
         )}

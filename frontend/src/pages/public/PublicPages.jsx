@@ -55,7 +55,7 @@ export function DoctorCard({ doctor }) {
   return (
     <article className="doctor-card">
       {doctor.profile_image_url ? (
-        <img className="doctor-card-photo" src={doctor.profile_image_url} alt={doctorName(doctor, ur)} loading="lazy" />
+        <img className="doctor-card-photo" src={doctor.profile_image_url} alt={doctorName(doctor, ur)} loading="lazy" width="96" height="96" />
       ) : (
         <div className="doctor-card-photo doctor-card-placeholder" aria-hidden="true">🩺</div>
       )}
@@ -388,8 +388,9 @@ export function DoctorsListingPage() {
             <div className="alert alert-warning" role="status">{t('similarResults')}</div>
           )}
           {listing.loading ? <DoctorSkeletons /> : doctors.length === 0 ? (
-            <div className="admin-card text-center">
-              <p className="mb-2">{t('noDoctorsFound')}</p>
+            <div className="admin-card empty-state">
+              <div className="empty-icon" aria-hidden="true">🔍</div>
+              <p className="mb-2"><strong>{t('noDoctorsFound')}</strong></p>
               {applied.q && (
                 <>
                   <p className="text-muted">{t('searchAdvice')}</p>
@@ -557,13 +558,26 @@ export function PublicDoctorProfilePage() {
   const doctor = profile.data
 
   if (profile.loading && !doctor) {
-    return <main className="container public-page"><p role="status">{t('loading')}</p></main>
+    return (
+      <main className="container public-page" aria-busy="true">
+        <p role="status" className="visually-hidden">{t('loading')}</p>
+        <div className="admin-card doctor-profile-header" aria-hidden="true">
+          <div className="skeleton doctor-profile-photo" />
+          <div className="flex-grow-1">
+            <div className="skeleton skeleton-line w-50" />
+            <div className="skeleton skeleton-line w-75" />
+            <div className="skeleton skeleton-line w-25" />
+          </div>
+        </div>
+      </main>
+    )
   }
   if (!doctor) {
     return (
       <main className="container public-page">
-        <div className="admin-card text-center">
-          <p>{t('doctorNotFound')}</p>
+        <div className="admin-card empty-state">
+          <div className="empty-icon" aria-hidden="true">🩺</div>
+          <p className="mb-3"><strong>{t('doctorNotFound')}</strong></p>
           <Link className="btn btn-teal" to="/doctors">{t('backToListing')}</Link>
         </div>
       </main>
@@ -590,11 +604,11 @@ export function PublicDoctorProfilePage() {
 
   return (
     <main className="container public-page">
-      <Link to="/doctors">← {t('backToListing')}</Link>
+      <Link to="/doctors"><span className="back-arrow" aria-hidden="true">←</span> {t('backToListing')}</Link>
       <section className="admin-card doctor-profile-header mt-3">
         {doctor.profile_image_url ? (
           <img className="doctor-profile-photo" src={doctor.profile_image_url}
-            alt={doctorName(doctor, ur)} />
+            alt={doctorName(doctor, ur)} width="170" height="170" />
         ) : (
           <div className="doctor-profile-photo doctor-card-placeholder" aria-hidden="true">🩺</div>
         )}
@@ -620,7 +634,7 @@ export function PublicDoctorProfilePage() {
             {doctor.consultation_online && <span className="badge consultation-badge ms-2">{t('online')}</span>}
           </p>
           <div className="d-flex flex-wrap gap-2">
-            {doctor.phone && <a className="btn btn-teal" href={`tel:+${intl}`}>{t('callDoctor')}: {doctor.phone}</a>}
+            {doctor.phone && <a className="btn btn-teal" href={`tel:+${intl}`}>{t('callDoctor')}: <span dir="ltr">{doctor.phone}</span></a>}
             {doctor.phone && (
               <a className="btn btn-outline-teal" href={`https://wa.me/${intl}`} target="_blank" rel="noreferrer">
                 {t('whatsappDoctor')}

@@ -344,3 +344,36 @@ up/down/enter ke sath), search URL mein rehti hai taake share aur back
 button chale, aur zero result par spelling/city badalne ka mashwara aur
 mashhoor searches ke button aate hain.
 
+
+## Phase 8: Design polish, splash, hero aur animations
+
+- **Design system:** tamam rang `frontend/src/App.css` ke shuru mein
+  CSS variables mein hain (`--teal` #0e9aa7 primary, `--navy` gehra
+  text, `--mint` halka background, `--accent` #f4a261, success/danger/
+  warning status rang). **Brand rang badalna ho to sirf ye variables
+  badlein**, poori site (header, buttons, cards, hero, splash, footer)
+  khud update ho jayegi. Asal naam/logo aane par `frontend/public/logo.svg`
+  badal dein, header/footer/splash/favicon sab wahi file use karte hain.
+- **Splash screen:** session ki pehli dafa 1.8 second animated splash
+  (logo, naam, Patient/Doctor button, Skip). Har page par nahi aata,
+  aur reduced motion walon ke liye bilkul band hai.
+- **Hero:** bara heading English/Urdu, apni banayi hui SVG illustration
+  (koi bahir ki copyright tasveer nahi), smart search sab se numayan,
+  mashhoor search buttons ("Dil ka doctor", "Bachon ka doctor",
+  "Skin specialist"). Koi fake doctor, rating ya ginti nahi dikhti.
+- **Home sections:** featured doctors, specialization icons ke sath,
+  cities, "kaise kaam karta hai" patient aur doctor dono ke 3 steps,
+  aur doctor join wala hissa Rs. 1000/month saaf likha hua. Khali data
+  par saaf empty state message aata hai.
+- **Header/Footer:** sticky header, logo, navigation, language toggle
+  hamesha nazar aata hai, mobile par hamburger menu. Footer mein aham
+  links aur medical disclaimer hai ke platform sirf doctor dhoondhne
+  ke liye hai, ilaaj ka mashwara nahi deta.
+- **Polish:** buttons/cards/inputs/badges/tables ka ek jaisa style,
+  hover par halki shadow, keyboard focus par saaf ring, skeleton
+  loaders, scroll par halki fade/slide animation (reduced motion par
+  band), Urdu RTL har page par (phone number aur back arrow ki
+  direction bhi theek), 360px mobile par koi cheez bahir nahi nikalti,
+  tasveeron par lazy loading aur fix size taake page uchle nahi.
+- Ek purana bug bhi theek kiya: `/doctor/profile` par ghalti se public
+  profile page laga tha, ab doctor ka asal profile edit page khulta hai.

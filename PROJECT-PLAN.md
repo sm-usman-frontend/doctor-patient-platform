@@ -149,3 +149,22 @@ Stack requested: PHP Laravel REST API (document mein 11, security advisories ki 
 - Tests: backend 61 passed, frontend build pass, lint 0 errors,
   migrate:fresh --seed SQLite pass. Asal SMTP aur MySQL 8 test launch par.
 
+
+## Phase 8 status (2026-12-15)
+- Design polish mukammal: CSS variables wala design system
+  (teal #0e9aa7, navy, mint, accent #f4a261), Urdu font stack aur
+  zyada line height, sticky header mobile menu ke sath, footer
+  medical disclaimer ke sath.
+- Animated splash sirf session ki pehli dafa 1.8 second, skip aur
+  role buttons ke sath, reduced motion par band.
+- Hero apni SVG illustration, smart search aur mashhoor search
+  buttons ke sath. Home par featured doctors, specialization icons,
+  cities, kaise kaam karta hai (patient/doctor 3 steps) aur doctor
+  join hissa Rs. 1000/month ke sath. Fake data bilkul nahi.
+- Listing/profile/auth/multi-step/dashboard/admin ka ek jaisa saaf
+  style, skeleton loaders, empty states, focus ring, scroll reveal
+  animation, RTL aur 360px mobile check, lazy loading tasveerein,
+  favicon/placeholder logo SVG.
+- Bug fix: /doctor/profile par asal profile edit page lagaya.
+- Tests: backend 61 passed, frontend build pass, lint 0 errors
+  (6 purani warnings), migrate:fresh --seed SQLite pass.
