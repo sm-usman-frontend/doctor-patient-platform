@@ -11,6 +11,7 @@ use App\Mail\DoctorRequestInfoMail;
 use App\Models\AdminAuditLog;
 use App\Models\AdminNotification;
 use App\Models\Doctor;
+use App\Models\DoctorMessage;
 use App\Models\RegistrationPayment;
 use App\Models\Review;
 use App\Models\Setting;
@@ -20,6 +21,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use App\Services\SubscriptionService;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminController extends Controller
@@ -226,6 +228,138 @@ class AdminController extends Controller
         return $this->success(['id' => $doctor->id, 'pmdc_verified' => (bool) $doctor->pmdc_verified], 'PMDC verified status updated.');
     }
 
+
+    /** Pending payments, renewal payments bhi yahin aati hain. */
+    public function payments(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'status' => ['nullable', 'in:pending,verified,rejected'],
+            'type' => ['nullable', 'in:first_registration,renewal'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
+        $query = RegistrationPayment::query()
+            ->with(['doctor:id,name,name_ur,status,subscription_status,subscription_ends_at,grace_ends_at',
+                'doctor.user:id,email,phone', 'doctor.specialization:id,name_en,name_ur', 'doctor.city:id,name_en,name_ur'])
+            ->latest();
+        if (! empty($data['status'])) {
+            $query->where('status', $data['status']);
+        }
+        if (! empty($data['type'])) {
+            $query->where('type', $data['type']);
+        }
+        $page = $query->paginate($data['per_page'] ?? 20);
+        $page->getCollection()->transform(fn (RegistrationPayment $payment) => [
+            'id' => $payment->id, 'type' => $payment->type, 'method' => $payment->method,
+            'amount' => $payment->amount, 'status' => $payment->status,
+            'has_screenshot' => (bool) $payment->screenshot_path,
+            'period_start' => $payment->period_start?->toDateString(),
+            'period_end' => $payment->period_end?->toDateString(),
+            'rejection_reason' => $payment->rejection_reason,
+            'created_at' => $payment->created_at?->toISOString(),
+            'doctor' => $payment->doctor ? [
+                'id' => $payment->doctor->id, 'name' => $payment->doctor->name,
+                'name_ur' => $payment->doctor->name_ur, 'status' => $payment->doctor->status,
+                'subscription_status' => $payment->doctor->subscription_status,
+                'email' => $payment->doctor->user?->email, 'phone' => $payment->doctor->user?->phone,
+                'specialization' => $payment->doctor->specialization?->name_en,
+                'city' => $payment->doctor->city?->name_en,
+                'subscription_ends_at' => $payment->doctor->subscription_ends_at?->toISOString(),
+                'grace_ends_at' => $payment->doctor->grace_ends_at?->toISOString(),
+            ] : null,
+        ]);
+
+        return $this->success($page, 'Payments.');
+    }
+
+    public function approveRenewal(Request $request, RegistrationPayment $payment, SubscriptionService $subscriptions): JsonResponse
+    {
+        if ($payment->type !== 'renewal' || $payment->status !== 'pending') {
+            return $this->error('Only a pending renewal payment can be approved.', 422);
+        }
+        if (! $payment->screenshot_path) {
+            return $this->error('Payment screenshot is required before renewal approval.', 422);
+        }
+        $doctor = $payment->doctor;
+        if (! $doctor || ! in_array($doctor->status, ['approved', 'expired'], true)) {
+            return $this->error('Renewal can only be approved for an approved or expired doctor.', 422);
+        }
+
+        $doctor = $subscriptions->approveRenewal($request->user(), $payment);
+        $doctor->load(['user', 'specialization', 'city', 'province', 'availabilities', 'registrationPayments']);
+
+        return $this->success($this->doctorDetail($doctor), 'Subscription renewal approved successfully.');
+    }
+
+    public function rejectRenewal(Request $request, RegistrationPayment $payment, SubscriptionService $subscriptions): JsonResponse
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:1000']]);
+        if ($payment->type !== 'renewal' || $payment->status !== 'pending') {
+            return $this->error('Only a pending renewal payment can be rejected.', 422);
+        }
+
+        $doctor = $subscriptions->rejectRenewal($request->user(), $payment, $data['reason']);
+        $doctor->load(['user', 'specialization', 'city', 'province', 'availabilities', 'registrationPayments']);
+
+        return $this->success($this->doctorDetail($doctor), 'Subscription renewal rejected.');
+    }
+
+    /**
+     * Doctor ke dashboard ke top par banner message bhejo.
+     * template=expiry_reminder par ready-made English/Urdu text jata hai,
+     * warna admin apna message_en/message_ur likh sakta hai.
+     */
+    public function sendMessage(Request $request, Doctor $doctor): JsonResponse
+    {
+        $data = $request->validate([
+            'template' => ['nullable', 'in:expiry_reminder'],
+            'message' => ['nullable', 'string', 'min:3', 'max:2000', 'required_without:template'],
+            'message_ur' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        if (($data['template'] ?? null) === 'expiry_reminder') {
+            $end = $doctor->subscription_ends_at?->format('d M Y');
+            $messageEn = 'Would you like to continue your subscription?'
+                .($end ? ' It ends on '.$end.'.' : '')
+                .' If the subscription is not renewed, your account will be locked and your profile will not be visible to patients.';
+            $messageUr = 'کیا آپ اپنی سبسکرپشن جاری رکھنا چاہتے ہیں؟'
+                .($end ? ' یہ '.$end.' کو ختم ہو جائے گی۔' : '')
+                .' اگر سبسکرپشن کی تجدید نہ کی گئی تو آپ کا اکاؤنٹ بند کر دیا جائے گا اور آپ کی پروفائل مریضوں کو نظر نہیں آئے گی۔';
+        } else {
+            $messageEn = $data['message'];
+            $messageUr = $data['message_ur'] ?? null;
+        }
+
+        $message = $doctor->messages()->create([
+            'sent_by_admin_id' => $request->user()->id,
+            'type' => 'admin',
+            'message_en' => $messageEn,
+            'message_ur' => $messageUr,
+        ]);
+        AdminAuditLog::record($request->user(), 'doctor.message_sent', 'doctor', $doctor->id, [
+            'message_id' => $message->id, 'template' => $data['template'] ?? null,
+        ]);
+
+        return $this->success([
+            'id' => $message->id, 'type' => $message->type,
+            'message_en' => $message->message_en, 'message_ur' => $message->message_ur,
+            'is_read' => false, 'created_at' => $message->created_at?->toISOString(),
+        ], 'Message sent to the doctor dashboard.', 201);
+    }
+
+    /** Admin apna bheja banner message hata sakta hai. */
+    public function deleteMessage(Request $request, Doctor $doctor, DoctorMessage $message): JsonResponse
+    {
+        if ($message->doctor_id !== $doctor->id) {
+            abort(404);
+        }
+        $message->update(['is_read' => true, 'read_at' => now(), 'dismissed_at' => now()]);
+        AdminAuditLog::record($request->user(), 'doctor.message_removed', 'doctor', $doctor->id, [
+            'message_id' => $message->id,
+        ]);
+
+        return $this->success(null, 'Message removed from the doctor dashboard.');
+    }
+
     public function users(Request $request): JsonResponse
     {
         $data = $request->validate([
@@ -375,6 +509,13 @@ class AdminController extends Controller
             'approved_at' => $doctor->approved_at?->toISOString(),
             'rating_avg' => (float) $doctor->rating_avg, 'rating_count' => $doctor->rating_count,
             'can_approve' => $doctor->status === 'pending' && (bool) $pendingPayment,
+            'messages' => $doctor->messages()->whereNull('dismissed_at')->latest()->limit(20)->get()
+                ->map(fn ($m) => [
+                    'id' => $m->id, 'type' => $m->type,
+                    'message_en' => $m->message_en, 'message_ur' => $m->message_ur,
+                    'is_read' => (bool) $m->is_read,
+                    'created_at' => $m->created_at?->toISOString(),
+                ])->values(),
             'availabilities' => $doctor->availabilities->map(fn ($slot) => [
                 'id' => $slot->id, 'day_of_week' => $slot->day_of_week,
                 'start_time' => substr((string) $slot->start_time, 0, 5),

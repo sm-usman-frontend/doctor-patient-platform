@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\AdminCatalogController;
 use App\Http\Controllers\Api\V1\AdminController;
 use App\Http\Controllers\Api\V1\AdminSettingsController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\DoctorController;
 use App\Http\Controllers\Api\V1\LookupController;
 use App\Http\Controllers\Api\V1\SettingsController;
 use Illuminate\Support\Facades\Route;
@@ -44,6 +45,23 @@ Route::prefix('v1')->group(function () {
         // Phase 1 wala purana route bhi wohi jawab dega.
         Route::get('/user', [AuthController::class, 'me']);
 
+        // Doctor dashboard: sirf role:doctor, doctor sirf apna data.
+        Route::prefix('doctor')->middleware('role:doctor')->group(function () {
+            Route::get('/dashboard', [DoctorController::class, 'dashboard']);
+            Route::get('/profile', [DoctorController::class, 'profile']);
+            Route::put('/profile', [DoctorController::class, 'updateProfile']);
+            Route::put('/availability', [DoctorController::class, 'updateAvailability']);
+            Route::post('/media/{type}', [DoctorController::class, 'updateMedia']);
+            Route::delete('/media/{type}', [DoctorController::class, 'deleteMedia']);
+            Route::get('/reviews', [DoctorController::class, 'reviews']);
+            Route::get('/messages', [DoctorController::class, 'messages']);
+            Route::post('/messages/read-all', [DoctorController::class, 'markAllMessagesRead']);
+            Route::post('/messages/{message}/read', [DoctorController::class, 'markMessageRead']);
+            Route::get('/resubscription', [DoctorController::class, 'resubscription']);
+            Route::post('/resubscription', [DoctorController::class, 'submitResubscription'])
+                ->middleware('throttle:10,1');
+        });
+
         // Super Admin panel: tamam routes sirf role:admin ke liye.
         Route::prefix('admin')->middleware('role:admin')->group(function () {
             Route::get('/me', [AdminController::class, 'me']);
@@ -57,7 +75,12 @@ Route::prefix('v1')->group(function () {
             Route::post('/doctors/{doctor}/suspend', [AdminController::class, 'suspend']);
             Route::post('/doctors/{doctor}/activate', [AdminController::class, 'activate']);
             Route::post('/doctors/{doctor}/pmdc-verified', [AdminController::class, 'pmdcVerified']);
+            Route::get('/payments', [AdminController::class, 'payments']);
             Route::get('/payments/{payment}/screenshot', [AdminController::class, 'paymentScreenshot']);
+            Route::post('/payments/{payment}/approve-renewal', [AdminController::class, 'approveRenewal']);
+            Route::post('/payments/{payment}/reject-renewal', [AdminController::class, 'rejectRenewal']);
+            Route::post('/doctors/{doctor}/message', [AdminController::class, 'sendMessage']);
+            Route::delete('/doctors/{doctor}/messages/{message}', [AdminController::class, 'deleteMessage']);
             Route::get('/users', [AdminController::class, 'users']);
             Route::post('/users/{user}/toggle-status', [AdminController::class, 'toggleUserStatus']);
             Route::get('/reviews', [AdminController::class, 'reviews']);

@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Api\V1;
 
 use App\Models\City;
+use App\Services\AvailabilityValidator;
 use App\Services\VideoDurationChecker;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Http\UploadedFile;
@@ -113,42 +114,9 @@ class RegisterDoctorRequest extends ApiFormRequest
 
     private function validateAvailability(Validator $validator): void
     {
-        $slots = $this->input('availability');
-        if (! is_array($slots)) {
-            return;
-        }
-
-        $byDay = [];
-        foreach ($slots as $index => $slot) {
-            if (! is_array($slot) || ! isset($slot['day_of_week'], $slot['start_time'], $slot['end_time'])) {
-                continue;
-            }
-            if ($validator->errors()->hasAny([
-                "availability.{$index}.day_of_week",
-                "availability.{$index}.start_time",
-                "availability.{$index}.end_time",
-            ])) {
-                continue;
-            }
-            if ($slot['end_time'] <= $slot['start_time']) {
-                $validator->errors()->add(
-                    "availability.{$index}.end_time",
-                    'End time must be after start time.'
-                );
-                continue;
-            }
-            $byDay[(int) $slot['day_of_week']][] = [$slot['start_time'], $slot['end_time'], $index];
-        }
-
-        foreach ($byDay as $daySlots) {
-            usort($daySlots, fn ($a, $b) => $a[0] <=> $b[0]);
-            for ($i = 1; $i < count($daySlots); $i++) {
-                if ($daySlots[$i][0] < $daySlots[$i - 1][1]) {
-                    $validator->errors()->add(
-                        "availability.{$daySlots[$i][2]}.start_time",
-                        'Availability slots on the same day must not overlap.'
-                    );
-                }
+        foreach (AvailabilityValidator::errors($this->input('availability')) as $field => $messages) {
+            foreach ($messages as $message) {
+                $validator->errors()->add($field, $message);
             }
         }
     }

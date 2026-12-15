@@ -11,8 +11,13 @@ import ResetPasswordPage from './pages/ResetPasswordPage'
 import DashboardPage from './pages/DashboardPage'
 import {
   AdminCatalogPage, AdminDashboardPage, AdminDoctorDetailPage, AdminDoctorsPage,
-  AdminLoginPage, AdminNotificationsPage, AdminReviewsPage, AdminSettingsPage, AdminUsersPage,
+  AdminLoginPage, AdminNotificationsPage, AdminPaymentsPage, AdminReviewsPage,
+  AdminSettingsPage, AdminUsersPage,
 } from './pages/admin/AdminPages'
+import {
+  DoctorAvailabilityPage, DoctorDashboardPage, DoctorMediaPage, DoctorMessagesPage,
+  DoctorPasswordPage, DoctorProfilePage, DoctorResubscriptionPage, DoctorReviewsPage,
+} from './pages/doctor/DoctorPages'
 import './App.css'
 
 function ProtectedRoute({ role, children }) {
@@ -96,7 +101,28 @@ export default function App() {
           <ProtectedRoute role="user"><DashboardPage /></ProtectedRoute>
         )} />
         <Route path="/doctor/dashboard" element={(
-          <ProtectedRoute role="doctor"><DashboardPage /></ProtectedRoute>
+          <ProtectedRoute role="doctor"><DoctorDashboardPage /></ProtectedRoute>
+        )} />
+        <Route path="/doctor/profile" element={(
+          <ProtectedRoute role="doctor"><DoctorProfilePage /></ProtectedRoute>
+        )} />
+        <Route path="/doctor/availability" element={(
+          <ProtectedRoute role="doctor"><DoctorAvailabilityPage /></ProtectedRoute>
+        )} />
+        <Route path="/doctor/media" element={(
+          <ProtectedRoute role="doctor"><DoctorMediaPage /></ProtectedRoute>
+        )} />
+        <Route path="/doctor/reviews" element={(
+          <ProtectedRoute role="doctor"><DoctorReviewsPage /></ProtectedRoute>
+        )} />
+        <Route path="/doctor/messages" element={(
+          <ProtectedRoute role="doctor"><DoctorMessagesPage /></ProtectedRoute>
+        )} />
+        <Route path="/doctor/resubscription" element={(
+          <ProtectedRoute role="doctor"><DoctorResubscriptionPage /></ProtectedRoute>
+        )} />
+        <Route path="/doctor/password" element={(
+          <ProtectedRoute role="doctor"><DoctorPasswordPage /></ProtectedRoute>
         )} />
         <Route path="/dashboard" element={(
           <ProtectedRoute><DashboardPage /></ProtectedRoute>
@@ -105,6 +131,7 @@ export default function App() {
         <Route path="/admin" element={<ProtectedRoute role="admin"><AdminDashboardPage /></ProtectedRoute>} />
         <Route path="/admin/doctors" element={<ProtectedRoute role="admin"><AdminDoctorsPage /></ProtectedRoute>} />
         <Route path="/admin/doctors/:id" element={<ProtectedRoute role="admin"><AdminDoctorDetailPage /></ProtectedRoute>} />
+        <Route path="/admin/payments" element={<ProtectedRoute role="admin"><AdminPaymentsPage /></ProtectedRoute>} />
         <Route path="/admin/users" element={<ProtectedRoute role="admin"><AdminUsersPage /></ProtectedRoute>} />
         <Route path="/admin/reviews" element={<ProtectedRoute role="admin"><AdminReviewsPage /></ProtectedRoute>} />
         <Route path="/admin/notifications" element={<ProtectedRoute role="admin"><AdminNotificationsPage /></ProtectedRoute>} />

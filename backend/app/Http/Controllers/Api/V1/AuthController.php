@@ -91,6 +91,9 @@ class AuthController extends Controller
 
     public function updateMe(UpdateMeRequest $request): JsonResponse
     {
+        if ($this->doctorLocked($request->user())) {
+            return $this->error('Your subscription has ended and your account is locked. Please renew your subscription or contact the admin.', 403);
+        }
         // Sirf ye teen fields badal sakti hain, email aur role nahi.
         $request->user()->update($request->validated());
 
@@ -102,6 +105,9 @@ class AuthController extends Controller
 
     public function changePassword(ChangePasswordRequest $request): JsonResponse
     {
+        if ($this->doctorLocked($request->user())) {
+            return $this->error('Your subscription has ended and your account is locked. Please renew your subscription or contact the admin.', 403);
+        }
         $user = $request->user();
         $data = $request->validated();
 
@@ -168,6 +174,11 @@ class AuthController extends Controller
         }
 
         return $this->success(null, 'Password reset successfully. Please log in.');
+    }
+
+    private function doctorLocked(User $user): bool
+    {
+        return $user->role === 'doctor' && (bool) $user->doctor?->isLocked();
     }
 
     private function authResponse(User $user, string $message, int $status = 200): JsonResponse

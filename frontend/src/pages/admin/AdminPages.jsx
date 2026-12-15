@@ -31,7 +31,7 @@ export function AdminLayout({ title, children }) {
   const { t } = useTranslation()
   const links = [
     ['/admin', 'dashboard'], ['/admin/doctors', 'doctors'], ['/admin/users', 'patients'],
-    ['/admin/reviews', 'reviews'], ['/admin/notifications', 'notifications'],
+    ['/admin/payments', 'pendingRenewals'], ['/admin/reviews', 'reviews'], ['/admin/notifications', 'notifications'],
     ['/admin/catalog', 'catalog'], ['/admin/settings', 'settings'],
   ]
   return (
@@ -99,7 +99,7 @@ export function AdminLoginPage() {
   const [errors, setErrors] = useState({})
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
-  const update = (field) => (event) => setForm({ ...values, [field]: event.target.value })
+  const update = (field) => (event) => setForm({ ...form, [field]: event.target.value })
 
   const onSubmit = async (event) => {
     event.preventDefault()
@@ -255,6 +255,9 @@ export function AdminDoctorDetailPage() {
   const [notice, setNotice] = useState('')
   const [reason, setReason] = useState('')
   const [info, setInfo] = useState('')
+  const [renewalReason, setRenewalReason] = useState('')
+  const [banner, setBanner] = useState('')
+  const [bannerUr, setBannerUr] = useState('')
   const [busy, setBusy] = useState(false)
   const ur = i18n.language === 'ur'
 
@@ -269,10 +272,34 @@ export function AdminDoctorDetailPage() {
     } finally { setBusy(false) }
   }
 
+  const actPayment = async (paymentId, action, payload) => {
+    setBusy(true); setMessage(''); setNotice('')
+    try {
+      await api.post(`/admin/payments/${paymentId}/${action}`, payload)
+      setNotice(t('actionDone'))
+      await reload()
+    } catch (err) {
+      setMessage(extractErrors(err, t('genericError')).message)
+    } finally { setBusy(false) }
+  }
+
+  const removeMessage = async (messageId) => {
+    setBusy(true); setMessage(''); setNotice('')
+    try {
+      await api.delete(`/admin/doctors/${id}/messages/${messageId}`)
+      setNotice(t('actionDone'))
+      await reload()
+    } catch (err) {
+      setMessage(extractErrors(err, t('genericError')).message)
+    } finally { setBusy(false) }
+  }
+
   if (loading) return <AdminLayout title={t('doctorDetail')}><p>{t('loading')}</p></AdminLayout>
   if (!doctor) return <AdminLayout title={t('doctorDetail')}><FormAlert message={error} /></AdminLayout>
 
-  const screenshotPayment = doctor.payments?.find((p) => p.has_screenshot)
+  const screenshotPayment = doctor.payments?.find((p) => p.has_screenshot && p.status === 'pending' && p.type === 'renewal')
+    || doctor.payments?.find((p) => p.has_screenshot && p.status === 'pending')
+    || doctor.payments?.find((p) => p.has_screenshot)
   const date = (value) => (value ? new Date(value).toLocaleDateString() : '-')
 
   return (
@@ -324,11 +351,27 @@ export function AdminDoctorDetailPage() {
         <h4 className="mt-4">{t('payments')}</h4>
         {doctor.payments?.length ? (
           <div className="table-responsive"><table className="table">
-            <thead><tr><th>{t('method')}</th><th>{t('amount')}</th><th>{t('status')}</th><th>{t('period')}</th></tr></thead>
+            <thead><tr><th>{t('payment')}</th><th>{t('method')}</th><th>{t('amount')}</th><th>{t('status')}</th><th>{t('period')}</th><th></th></tr></thead>
             <tbody>{doctor.payments.map((payment) => (
-              <tr key={payment.id}><td>{payment.method}</td><td>{payment.amount}</td>
-                <td><StatusBadge status={payment.status} /></td>
-                <td>{payment.period_start || '-'} – {payment.period_end || '-'}</td></tr>
+              <tr key={payment.id}>
+                <td>{payment.type === 'renewal' ? t('renewalPayment') : t('firstRegistrationPayment')}</td>
+                <td>{payment.method}</td><td>{payment.amount}</td>
+                <td><StatusBadge status={payment.status} />
+                  {payment.rejection_reason && <><br /><small>{payment.rejection_reason}</small></>}</td>
+                <td>{payment.period_start || '-'} – {payment.period_end || '-'}</td>
+                <td>
+                  {payment.type === 'renewal' && payment.status === 'pending' && (
+                    <div className="d-flex flex-wrap gap-2">
+                      <button type="button" className="btn btn-teal btn-sm" disabled={busy || !payment.has_screenshot}
+                        onClick={() => actPayment(payment.id, 'approve-renewal')}>{t('approveRenewal')}</button>
+                      <button type="button" className="btn btn-outline-danger btn-sm"
+                        disabled={busy || !renewalReason.trim()}
+                        onClick={() => actPayment(payment.id, 'reject-renewal', { reason: renewalReason })}>
+                        {t('rejectRenewal')}
+                      </button>
+                    </div>
+                  )}
+                </td></tr>
             ))}</tbody>
           </table></div>
         ) : <p>{t('noData')}</p>}
@@ -357,6 +400,55 @@ export function AdminDoctorDetailPage() {
           </label>
         </div>
 
+        {doctor.payments?.some((p) => p.type === 'renewal' && p.status === 'pending') && (
+          <div className="mt-3">
+            <FormField id="renewal-reject-reason" label={t('renewalRejectReason')}>
+              <textarea id="renewal-reject-reason" className="form-control" value={renewalReason}
+                onChange={(e) => setRenewalReason(e.target.value)} rows="2" />
+            </FormField>
+          </div>
+        )}
+
+        <h4 className="mt-4">{t('sendBannerMessage')}</h4>
+        <div className="row g-3">
+          <div className="col-md-6">
+            <FormField id="banner-message" label={t('bannerMessageText')}>
+              <textarea id="banner-message" className="form-control" value={banner}
+                onChange={(e) => setBanner(e.target.value)} rows="3" />
+            </FormField>
+          </div>
+          <div className="col-md-6">
+            <FormField id="banner-message-ur" label={t('bannerMessageUr')}>
+              <textarea id="banner-message-ur" className="form-control" value={bannerUr}
+                onChange={(e) => setBannerUr(e.target.value)} rows="3" />
+            </FormField>
+          </div>
+        </div>
+        <div className="d-flex flex-wrap gap-2">
+          <button type="button" className="btn btn-teal" disabled={busy || !banner.trim()}
+            onClick={() => act('message', { message: banner, message_ur: bannerUr || undefined })}>
+            {t('send')}
+          </button>
+          <button type="button" className="btn btn-outline-teal" disabled={busy}
+            onClick={() => act('message', { template: 'expiry_reminder' })}>
+            {t('sendExpiryReminder')}
+          </button>
+        </div>
+
+        {doctor.messages?.length > 0 && (
+          <>
+            <h4 className="mt-4">{t('doctorMessages')}</h4>
+            {doctor.messages.map((item) => (
+              <div key={item.id} className="d-flex flex-wrap gap-2 align-items-start border rounded p-2 mb-2">
+                <p className="mb-0 flex-grow-1">{ur && item.message_ur ? item.message_ur : item.message_en}
+                  <br /><small className="text-muted">{item.is_read ? t('read') : t('unread')}</small></p>
+                <button type="button" className="btn btn-outline-danger btn-sm" disabled={busy}
+                  onClick={() => removeMessage(item.id)}>{t('removeMessage')}</button>
+              </div>
+            ))}
+          </>
+        )}
+
         {doctor.status === 'pending' && (
           <div className="row g-3 mt-2">
             <div className="col-md-6">
@@ -378,6 +470,57 @@ export function AdminDoctorDetailPage() {
           </div>
         )}
       </div>
+    </AdminLayout>
+  )
+}
+
+
+export function AdminPaymentsPage() {
+  const { t, i18n } = useTranslation()
+  const [type, setType] = useState('renewal')
+  const { data, error, loading } = useLoad(async () => (await api.get('/admin/payments', {
+    params: { status: 'pending', type: type || undefined, per_page: 30 },
+  })).data.data, [type])
+  const ur = i18n.language === 'ur'
+
+  return (
+    <AdminLayout title={t('pendingRenewals')}>
+      <div className="mb-3" style={{ maxWidth: 320 }}>
+        <select className="form-select" value={type} aria-label={t('payment')}
+          onChange={(e) => setType(e.target.value)}>
+          <option value="renewal">{t('renewalPayment')}</option>
+          <option value="first_registration">{t('firstRegistrationPayment')}</option>
+          <option value="">{t('allStatuses')}</option>
+        </select>
+      </div>
+      <FormAlert message={error} />
+      {loading ? <p>{t('loading')}</p> : !data?.data?.length ? <p>{t('noData')}</p> : (
+        <div className="table-responsive">
+          <table className="table align-middle">
+            <thead><tr>
+              <th>{t('doctor')}</th><th>{t('payment')}</th><th>{t('method')}</th>
+              <th>{t('amount')}</th><th>{t('endingDate')}</th><th>{t('submitted')}</th><th></th>
+            </tr></thead>
+            <tbody>
+              {data.data.map((payment) => (
+                <tr key={payment.id}>
+                  <td>{ur && payment.doctor?.name_ur ? payment.doctor.name_ur : payment.doctor?.name}
+                    <br /><small>{payment.doctor?.specialization} / {payment.doctor?.city}</small>
+                    <br /><small>{payment.doctor?.phone}</small></td>
+                  <td>{payment.type === 'renewal' ? t('renewalPayment') : t('firstRegistrationPayment')}</td>
+                  <td>{payment.method}</td>
+                  <td>{payment.amount}</td>
+                  <td>{payment.doctor?.subscription_ends_at
+                    ? new Date(payment.doctor.subscription_ends_at).toLocaleDateString() : '-'}</td>
+                  <td>{payment.created_at ? new Date(payment.created_at).toLocaleDateString() : '-'}</td>
+                  <td><Link className="btn btn-outline-teal btn-sm"
+                    to={`/admin/doctors/${payment.doctor?.id}`}>{t('viewDoctor')}</Link></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </AdminLayout>
   )
 }

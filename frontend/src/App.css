@@ -75,3 +75,4 @@ html[dir="rtl"] body{font-family:"Noto Nastaliq Urdu",system-ui,sans-serif;line-
 .screenshot.zoomed{max-width:100%;cursor:zoom-out}
 .admin-actions{display:flex;flex-wrap:wrap;gap:1rem;align-items:center;margin-top:1.25rem}
 @media (max-width:576px){.admin-card{padding:1rem}.doctor-photo{width:80px;height:80px}}
+.doctor-banner{border-radius:1rem;box-shadow:0 8px 24px rgba(18,50,74,.08)}

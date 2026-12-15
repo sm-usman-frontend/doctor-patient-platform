@@ -86,3 +86,26 @@ Stack requested: PHP Laravel REST API (document mein 11, security advisories ki 
   specializations/cities/aliases CRUD delete guards ke sath, audit log.
 - Emails English/Urdu: submission, approval, rejection, request-info.
   Password kabhi email nahi hota. Asal SMTP aur MySQL 8 test launch par.
+
+## Phase 5 status (2026-12-15)
+- Doctor dashboard mukammal: profile completeness, subscription card
+  joining/ending/grace/baaki din ke sath, rating/reviews, admin banner
+  messages, expiry reminder aur grace warning banners.
+- Profile, availability aur media edit (purani file delete), password
+  change, apne reviews aur admin messages. Doctor sirf apna data.
+- Resubscription: EasyPaisa/JazzCash settings se, screenshot private,
+  pending duplicate band, admin notification, doctor ko email.
+- Admin renewal approve/reject: expiry se pehle dates purani ending ke
+  baad judti hain, grace/lock ke baad nayi joining approval wala din,
+  account unlock. Reject reason ke sath, dobara submit mumkin.
+- Admin doctor ko top banner message bhej sakta hai, ready-made expiry
+  reminder template ke sath, message hata bhi sakta hai.
+- Scheduler `subscriptions:check` rozana 00:05: 3 din pehle reminder,
+  expiry par admin notification, grace warning, grace ke baad lock aur
+  listing hide, duplicate notification nahi banta. Production par
+  scheduler cron lazmi hai, README mein hidayat hai.
+- Locked screen par admin number 03205584403 settings se, Call,
+  WhatsApp aur Resubscription button. Locked doctor profile edit nahi
+  kar sakta, resubscription aur messages kar sakta hai.
+- Tests: backend 44 passed, frontend build pass, migrate:fresh --seed
+  SQLite pass. Asal SMTP aur MySQL 8 test launch par.

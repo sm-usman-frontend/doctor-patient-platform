@@ -77,6 +77,12 @@ class Doctor extends Model
         return $this->hasMany(DoctorMessage::class);
     }
 
+    /** Subscription lock: grace khatam honay ke baad dashboard band. */
+    public function isLocked(): bool
+    {
+        return $this->status === 'expired' || $this->subscription_status === 'locked';
+    }
+
     public function recalculateRating(): void
     {
         $visible = $this->reviews()->where('is_hidden', false);

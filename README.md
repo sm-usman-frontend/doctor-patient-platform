@@ -177,3 +177,73 @@ login link ke sath, **password kabhi nahi**), rejection reason ke sath,
 aur request-info. Emails queue par jati hain. Local par `MAIL_MAILER=log`
 hai, asal SMTP launch par `.env` mein lagana hoga, aur queue worker
 (`php artisan queue:work`) chalana hoga agar `QUEUE_CONNECTION=database` ho.
+
+## Phase 5: Doctor dashboard, resubscription aur expiry system
+Approved doctor login ke baad `/doctor/dashboard` par jata hai. Wahan
+profile completeness, subscription card (joining date, ending date,
+grace date, baaki din), rating aur reviews count nazar aata hai.
+
+Doctor pages: `/doctor/profile` (profile edit, email change nahi hota),
+`/doctor/availability` (din aur time slots), `/doctor/media` (profile
+picture 2 MB, clinic image 5 MB, clinic video MP4 10 MB/15 seconds,
+badalna aur hatana, purani file disk se delete ho jati hai),
+`/doctor/reviews`, `/doctor/messages`, `/doctor/password` aur
+`/doctor/resubscription`. Tamam pages English/Urdu aur RTL ke sath hain.
+
+| Method | Endpoint | Kaam |
+|---|---|---|
+| GET | `/api/v1/doctor/dashboard` | Completeness, subscription, rating, banner messages |
+| GET/PUT | `/api/v1/doctor/profile` | Apni profile dekho/badlo, email/role nahi |
+| PUT | `/api/v1/doctor/availability` | Time slots poori tarah replace |
+| POST/DELETE | `/api/v1/doctor/media/{type}` | profile_picture, clinic_image, clinic_video |
+| GET | `/api/v1/doctor/reviews` | Mile hue reviews, chupaye gaye nahi dikhte |
+| GET | `/api/v1/doctor/messages` | Admin messages, read/mark-all bhi hai |
+| GET/POST | `/api/v1/doctor/resubscription` | Fee, accounts, screenshot submit |
+| GET | `/api/v1/admin/payments` | Pending payments, renewal samait |
+| POST | `/api/v1/admin/payments/{id}/approve-renewal` | Renewal approve, dates khud set |
+| POST | `/api/v1/admin/payments/{id}/reject-renewal` | Renewal reject, reason lazmi |
+| POST | `/api/v1/admin/doctors/{id}/message` | Doctor dashboard par top banner message |
+
+Resubscription rule: doctor Rs. 1000 EasyPaisa/JazzCash account par
+bhej kar screenshot upload karta hai. Screenshot private disk par rehta
+hai, sirf Super Admin dekhta hai. Ek pending renewal ke hotay hue doosra
+submit nahi hota. Admin ko notification milti hai aur doctor ko
+confirmation email jati hai.
+
+Renewal approve honay par dates is tarah set hoti hain:
+- Expiry se pehle approve ho to naye 30 din purani ending date ke baad
+  judte hain, baaki din zaya nahi hotay.
+- Grace period ya account lock ke baad approve ho to nayi joining date
+  approval wala din, ending 30 din baad aur grace 33 din baad hoti hai,
+  account unlock ho jata hai aur profile patients ko dobara nazar aati hai.
+- Reject par reason lazmi hai, doctor ko email aur dashboard message
+  jata hai, aur woh dobara screenshot bhej sakta hai.
+
+### Expiry scheduler (production par lazmi)
+Artisan command `subscriptions:check` rozana 00:05 par schedule hai:
+- Ending se 3 din pehle doctor ko reminder banner aur email.
+- Ending date par Super Admin ko notification ke doctor ka month
+  complete ho gaya, aur doctor ko grace warning banner.
+- 3 din ki grace khatam honay par profile patients se chup jati hai,
+  dashboard lock ho jata hai, lock screen par admin number
+  (settings se, abhi 03205584403), Call, WhatsApp aur Resubscription
+  button aata hai. Locked doctor sirf resubscription, admin messages
+  aur logout kar sakta hai, profile edit nahi kar sakta.
+- Ek hi reminder/notification dobara nahi banta, command do dafa
+  chalane par duplicate nahi hota.
+
+Production server par Laravel scheduler ka cron **lazmi** lagana hoga,
+warna reminder, grace aur lock khud nahi chalenge. Server par ye ek
+cron entry add karein (path apne project ke hisab se badlein):
+
+```cron
+* * * * * cd /path/to/doctor-patient-platform/backend && php artisan schedule:run >> /dev/null 2>&1
+```
+
+Manual check ke liye kabhi bhi chala sakte hain:
+
+```bash
+cd backend
+php artisan subscriptions:check
+php artisan schedule:list
+```
