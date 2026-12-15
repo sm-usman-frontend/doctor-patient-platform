@@ -59,11 +59,17 @@ App Password bananay ke steps:
 App Password sirf apne computer ki `backend/.env` mein rehta hai.
 
 Email setting check karne ke liye `check-email.bat` chalain. Ye mailer,
-host, bhejne wali email aur password set hai ya nahi (password khud
+transport, host, bhejne wali email aur password set hai ya nahi (password khud
 kabhi nahi dikhata) saaf dikhata hai, aur pooch kar kisi bhi address
 par professional test email bhejta hai. Agar setting `log` par ho to
 ye saaf likhta hai ke email Gmail par nahi jayegi, pehle
 `setup-email.bat` chalain.
+
+Agar `Unsupported mail transport []` error aaye to ye App Password
+ka masla nahi hai, email setting ka masla hai: `MAIL_URL` khaali
+string par ho to Laravel transport khaali kar deta hai. `MAIL_URL`
+hamesha `null` rakhein aur `setup-email.bat` dobara chalain, woh
+purani duplicate/khaali MAIL_ lines saaf karke sahi setting likh deta hai.
 
 **Saaf sach:** localhost se Gmail SMTP par bheji gayi email ke
 Inbox/All Mail mein janay aur Spam/Junk mein na janay ki guarantee

@@ -14,7 +14,8 @@ return [
     |
     */
 
-    'default' => env('MAIL_MAILER', 'log'),
+    // Khaali MAIL_MAILER ho to bhi mailer khaali na ho.
+    'default' => env('MAIL_MAILER') ?: 'log',
 
     /*
     |--------------------------------------------------------------------------
@@ -45,7 +46,10 @@ return [
                 'tls', 'smtp' => 'smtp',
                 default => null,
             },
-            'url' => env('MAIL_URL'),
+            // Khaali MAIL_URL ko null rakho. Khaali string ho to Laravel
+            // URL parser transport ko khaali kar deta hai aur
+            // "Unsupported mail transport []" error aata hai.
+            'url' => env('MAIL_URL') ?: null,
             'host' => env('MAIL_HOST', '127.0.0.1'),
             'port' => env('MAIL_PORT', 2525),
             'username' => env('MAIL_USERNAME'),
@@ -116,8 +120,8 @@ return [
     */
 
     'from' => [
-        'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
-        'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
+        'address' => env('MAIL_FROM_ADDRESS') ?: 'hello@example.com',
+        'name' => env('MAIL_FROM_NAME') ?: env('APP_NAME') ?: 'Laravel',
     ],
 
 ];

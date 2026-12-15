@@ -62,14 +62,17 @@ if errorlevel 2 goto :bademail
 if errorlevel 1 goto :fail
 
 echo Email setting backend\.env mein save ho rahi hai...
-powershell -NoProfile -Command "$p='backend\.env'; $q=[string][char]34; $email=$env:MAILSETUP_EMAIL.Trim().ToLower(); $pass=($env:MAILSETUP_APPPASS -replace '\s',''); $esc={ param($v) $q + ([string]$v).Replace('\','\\').Replace($q,'\'+$q).Replace('$','\$') + $q }; $vals=@{MAIL_MAILER='smtp';MAIL_SCHEME='smtp';MAIL_URL='';MAIL_HOST='smtp.gmail.com';MAIL_PORT='587';MAIL_USERNAME=$email;MAIL_PASSWORD=$pass;MAIL_ENCRYPTION='tls';MAIL_FROM_ADDRESS=$email;MAIL_FROM_NAME='Doctor-Patient Platform'}; $lines=@(Get-Content $p); foreach($k in @('MAIL_MAILER','MAIL_SCHEME','MAIL_URL','MAIL_HOST','MAIL_PORT','MAIL_USERNAME','MAIL_PASSWORD','MAIL_ENCRYPTION','MAIL_FROM_ADDRESS','MAIL_FROM_NAME')){ $v=& $esc $vals[$k]; $found=$false; for($i=0;$i -lt $lines.Count;$i++){ if($lines[$i] -match ('^'+$k+'=')){ $lines[$i]=$k+'='+$v; $found=$true } }; if(-not $found){ $lines+=$k+'='+$v } }; Set-Content $p $lines -Encoding ascii"
+powershell -NoProfile -Command "$p='backend\.env'; $q=[string][char]34; $email=$env:MAILSETUP_EMAIL.Trim().ToLower(); $pass=($env:MAILSETUP_APPPASS -replace '\s',''); $esc={ param($v) $q + ([string]$v).Replace('\','\\').Replace($q,'\'+$q).Replace('$','\$') + $q }; $vals=@{MAIL_MAILER='smtp';MAIL_SCHEME='smtp';MAIL_HOST='smtp.gmail.com';MAIL_PORT='587';MAIL_USERNAME=$email;MAIL_PASSWORD=<redacted>;MAIL_ENCRYPTION='tls';MAIL_FROM_ADDRESS=$email;MAIL_FROM_NAME='Doctor-Patient Platform'}; $keys=@('MAIL_MAILER','MAIL_SCHEME','MAIL_URL','MAIL_HOST','MAIL_PORT','MAIL_USERNAME','MAIL_PASSWORD','MAIL_ENCRYPTION','MAIL_FROM_ADDRESS','MAIL_FROM_NAME'); $kept=@(); foreach($line in @(Get-Content $p)){ $skip=$false; foreach($k in $keys){ if($line -match ('^\s*'+$k+'\s*=')){ $skip=$true } }; if(-not $skip){ $kept+=$line } }; $lines=$kept; foreach($k in $keys){ if($k -eq 'MAIL_URL'){ $lines+='MAIL_URL=null' } else { $lines+=$k+'='+(& $esc $vals[$k]) } }; Set-Content $p $lines -Encoding ascii"
 if errorlevel 1 goto :fail
 
 pushd backend
 call php artisan config:clear
 if errorlevel 1 goto :failpop
+call php -r "require 'vendor/autoload.php'; $app=require 'bootstrap/app.php'; $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); $mailer=config('mail.default'); $transport=config('mail.mailers.'.$mailer.'.transport'); echo 'Mailer: '.$mailer.PHP_EOL; echo 'Transport: '.($transport ?: '(khaali)').PHP_EOL; if ($mailer !== 'smtp' || empty($transport)) { fwrite(STDERR, 'MAIL_CONFIG_FAIL: mailer ya transport sahi nahi hai.'.PHP_EOL); exit(3); }"
+if errorlevel 1 goto :mailconfigfail
 echo Test email bhej raha hun, thora intezar karo...
-call php -r "require 'vendor/autoload.php'; $app=require 'bootstrap/app.php'; $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); try { Illuminate\Support\Facades\Mail::to(config('mail.from.address'))->send(new App\Mail\TestEmailMail()); echo 'TEST_EMAIL_OK'.PHP_EOL; } catch (Throwable $e) { fwrite(STDERR, 'TEST_EMAIL_FAIL: '.$e->getMessage().PHP_EOL); exit(1); }"
+call php -r "require 'vendor/autoload.php'; $app=require 'bootstrap/app.php'; $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap(); try { Illuminate\Support\Facades\Mail::to(config('mail.from.address'))->send(new App\Mail\TestEmailMail()); echo 'TEST_EMAIL_OK'.PHP_EOL; } catch (Throwable $e) { fwrite(STDERR, 'TEST_EMAIL_FAIL: '.$e->getMessage().PHP_EOL); $m=$e->getMessage(); exit((str_contains($m,'Unsupported mail transport') || str_contains($m,'is not defined')) ? 3 : 1); }"
+if errorlevel 3 goto :mailconfigfail
 if errorlevel 1 goto :mailfail
 popd
 
@@ -113,6 +116,15 @@ echo  - App Password ghalat hai ya aam Gmail password laga diya hai
 echo  - 2-Step Verification ON nahi hai
 echo  - Internet band hai ya Gmail ne login roka hai
 echo Sahi App Password bana kar ye file dobara chalao.
+goto :end
+
+:mailconfigfail
+popd
+echo.
+echo [ERROR] Email setting mein masla hai, mailer ya transport sahi nahi parha gaya.
+echo Ye App Password ka masla NAHI hai, naya App Password mat banao.
+echo Ye file dobara chalao. Phir bhi yehi error aaye to upar wali
+echo MAIL_CONFIG_FAIL ya TEST_EMAIL_FAIL wali line Muse ko batao.
 goto :end
 
 :failpop
