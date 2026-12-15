@@ -37,7 +37,7 @@ if not exist "backend\.env" (
     echo Admin login ke liye apna test password likho ^(kam se kam 8 harf^).
     echo Ye sirf tumhare computer par rahega, kahin nahi jayega.
     set /p ADMINPASS=Admin password:
-    powershell -NoProfile -Command "$p='backend\.env'; $c=Get-Content $p -Raw; $c=$c -replace 'ADMIN_PASSWORD=.*',('ADMIN_PASSWORD=' + $env:ADMINPASS); Set-Content $p $c -NoNewline"
+    powershell -NoProfile -Command "$p='backend\.env'; $q=[string][char]34; $esc=$env:ADMINPASS.Replace('\','\\').Replace($q,'\'+$q).Replace('$','\$'); $lines=@(Get-Content $p); $found=$false; for($i=0;$i -lt $lines.Count;$i++){ if($lines[$i] -match '^ADMIN_PASSWORD='){ $lines[$i]='ADMIN_PASSWORD='+$q+$esc+$q; $found=$true } }; if(-not $found){ $lines+='ADMIN_PASSWORD='+$q+$esc+$q }; Set-Content $p $lines -Encoding ascii"
     pushd backend
     call php artisan key:generate
     popd
@@ -64,7 +64,7 @@ findstr /R "^ADMIN_PASSWORD=..*" "backend\.env" >nul
 if errorlevel 1 (
     echo Admin login ke liye apna test password likho ^(kam se kam 8 harf^).
     set /p ADMINPASS=Admin password:
-    powershell -NoProfile -Command "$p='backend\.env'; $c=Get-Content $p -Raw; if ($c -match 'ADMIN_PASSWORD=') { $c=$c -replace 'ADMIN_PASSWORD=.*',('ADMIN_PASSWORD=' + $env:ADMINPASS) } else { $c=$c + [Environment]::NewLine + 'ADMIN_PASSWORD=' + $env:ADMINPASS }; if ($c -notmatch 'ADMIN_EMAIL=..') { $c=$c -replace 'ADMIN_EMAIL=.*','ADMIN_EMAIL=admin@test.com' }; if ($c -notmatch 'ADMIN_NAME=..') { $c=$c -replace 'ADMIN_NAME=.*','ADMIN_NAME=Usman' }; Set-Content $p $c -NoNewline"
+    powershell -NoProfile -Command "$p='backend\.env'; $q=[string][char]34; $esc=$env:ADMINPASS.Replace('\','\\').Replace($q,'\'+$q).Replace('$','\$'); $lines=@(Get-Content $p); $found=$false; for($i=0;$i -lt $lines.Count;$i++){ if($lines[$i] -match '^ADMIN_PASSWORD='){ $lines[$i]='ADMIN_PASSWORD='+$q+$esc+$q; $found=$true } }; if(-not $found){ $lines+='ADMIN_PASSWORD='+$q+$esc+$q }; Set-Content $p $lines -Encoding ascii"
 )
 pushd backend
 call php artisan config:clear

@@ -317,4 +317,18 @@ class AuthTest extends TestCase
             'email' => 'admin@example.com', 'password' => 'strong-admin-password',
         ])->assertOk()->assertJsonPath('data.user.role', 'admin');
     }
+
+    public function test_super_admin_login_with_local_admin_email_and_special_password(): void
+    {
+        config(['auth.admin' => [
+            'name' => 'Usman',
+            'email' => 'admin@test.com',
+            'password' => 'Pa$$ #word "x" 123',
+        ]]);
+        $this->seed(SuperAdminSeeder::class);
+
+        $this->postJson('/api/v1/auth/login', [
+            'email' => 'admin@test.com', 'password' => 'Pa$$ #word "x" 123',
+        ])->assertOk()->assertJsonPath('data.user.role', 'admin');
+    }
 }

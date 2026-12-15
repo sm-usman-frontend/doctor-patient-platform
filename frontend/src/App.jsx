@@ -152,10 +152,12 @@ function Footer() {
 }
 
 /**
- * Animated splash: sirf session ki pehli dafa, 1.5-2 second.
- * Click, Skip ya role button se foran band ho jata hai.
+ * Animated splash: sirf session ki pehli dafa, 10 second rukta hai.
+ * Skip ya role button se foran band ho jata hai, warna 10 second
+ * baad khud aage chala jata hai.
  * Reduced motion walon ke liye splash bilkul nahi aata.
  */
+const SPLASH_SECONDS = 10
 function Splash() {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -167,6 +169,7 @@ function Splash() {
     return !sessionStorage.getItem('splashSeen')
   })
   const [leaving, setLeaving] = useState(false)
+  const [secondsLeft, setSecondsLeft] = useState(SPLASH_SECONDS)
 
   const dismiss = (path) => {
     sessionStorage.setItem('splashSeen', '1')
@@ -179,8 +182,14 @@ function Splash() {
 
   useEffect(() => {
     if (!visible) return undefined
-    const timer = window.setTimeout(() => dismiss(), 1800)
-    return () => window.clearTimeout(timer)
+    const timer = window.setTimeout(() => dismiss(), SPLASH_SECONDS * 1000)
+    const countdown = window.setInterval(() => {
+      setSecondsLeft((value) => Math.max(0, value - 1))
+    }, 1000)
+    return () => {
+      window.clearTimeout(timer)
+      window.clearInterval(countdown)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible])
 
@@ -218,6 +227,12 @@ function Splash() {
         <button type="button" className="splash-skip" onClick={() => dismiss()}>
           {t('skip')}
         </button>
+        <div className="splash-progress" aria-hidden="true">
+          <span style={{ animationDuration: `${SPLASH_SECONDS}s` }} />
+        </div>
+        <p className="splash-wait" aria-live="polite">
+          {t('splashWait', { seconds: secondsLeft })}
+        </p>
       </div>
     </div>
   )

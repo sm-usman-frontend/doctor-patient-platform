@@ -29,6 +29,12 @@ frontend alag window mein start karke browser mein
 Node.js 20+ pehle se install hon, warna file saaf bata degi ke kya
 missing hai. Band karne ke liye dono kaali window band kar dein.
 
+Admin login na ho ya password bhool jayein to project folder mein
+`reset-admin.bat` par double click karein. Ye naya admin password
+poochega, `admin@test.com` ka account database mein bana/update karke
+khud verify karega aur "Admin login tayyar hai: admin@test.com" likh
+kar dikhayega.
+
 ## Backend chalana
 Zaroori: PHP 8.2 ya zyada, Composer, MySQL 8 (ya local test ke liye SQLite).
 

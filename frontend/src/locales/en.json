@@ -484,5 +484,6 @@
   "mediaNotPlayable": "This file format cannot be played in the browser. Use the link to open or download it.",
   "removeFile": "Remove file",
   "specializationTypePlaceholder": "Type your specialization, e.g. Cardiologist",
-  "specializationCustomHint": "You can write any specialization name, even if it is not in the suggestions."
+  "specializationCustomHint": "You can write any specialization name, even if it is not in the suggestions.",
+  "splashWait": "Opening in {{seconds}} seconds... tap Skip to continue now"
 }
