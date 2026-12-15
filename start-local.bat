@@ -59,6 +59,18 @@ if not exist "backend\database\database.sqlite" (
     popd
 )
 
+rem --- Admin account har dafa yakeeni banao ---
+findstr /R "^ADMIN_PASSWORD=..*" "backend\.env" >nul
+if errorlevel 1 (
+    echo Admin login ke liye apna test password likho ^(kam se kam 8 harf^).
+    set /p ADMINPASS=Admin password:
+    powershell -NoProfile -Command "$p='backend\.env'; $c=Get-Content $p -Raw; if ($c -match 'ADMIN_PASSWORD=') { $c=$c -replace 'ADMIN_PASSWORD=.*',('ADMIN_PASSWORD=' + $env:ADMINPASS) } else { $c=$c + [Environment]::NewLine + 'ADMIN_PASSWORD=' + $env:ADMINPASS }; if ($c -notmatch 'ADMIN_EMAIL=..') { $c=$c -replace 'ADMIN_EMAIL=.*','ADMIN_EMAIL=admin@test.com' }; if ($c -notmatch 'ADMIN_NAME=..') { $c=$c -replace 'ADMIN_NAME=.*','ADMIN_NAME=Usman' }; Set-Content $p $c -NoNewline"
+)
+pushd backend
+call php artisan config:clear
+call php artisan db:seed --class=SuperAdminSeeder --force
+popd
+
 rem --- Frontend pehli dafa setup ---
 if not exist "frontend\node_modules" (
     echo [4/5] Frontend packages install ho rahe hain, pehli dafa waqt lagega...
