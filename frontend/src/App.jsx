@@ -1,53 +1,104 @@
-import { useState } from 'react'
-import { Routes, Route } from 'react-router-dom'
+import { Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { applyLanguage } from './i18n'
+import { dashboardPathFor, useAuth } from './auth/AuthContext'
+import HomePage from './pages/HomePage'
+import LoginPage from './pages/LoginPage'
+import RegisterPatientPage from './pages/RegisterPatientPage'
+import RegisterDoctorPage from './pages/RegisterDoctorPage'
+import ForgotPasswordPage from './pages/ForgotPasswordPage'
+import ResetPasswordPage from './pages/ResetPasswordPage'
+import DashboardPage from './pages/DashboardPage'
 import './App.css'
 
-function Home() {
+function ProtectedRoute({ role, children }) {
+  const { t } = useTranslation()
+  const { user, loading } = useAuth()
+
+  if (loading) {
+    return <main className="container auth-page"><p role="status">{t('loading')}</p></main>
+  }
+  if (!user) {
+    return <Navigate to={role === 'doctor' ? '/doctor/login' : '/patient/login'} replace />
+  }
+  // Ghalat role wala user apne dashboard par jaye.
+  if (role && user.role !== role) {
+    return <Navigate to={dashboardPathFor(user)} replace />
+  }
+  return children
+}
+
+function Header() {
   const { t, i18n } = useTranslation()
-  const [query, setQuery] = useState('')
-  const [notice, setNotice] = useState('')
-  const changeLanguage = (language) => { i18n.changeLanguage(language); applyLanguage(language) }
-  const onSearch = (event) => { event.preventDefault(); setNotice(t('comingSoon')) }
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
+
+  const changeLanguage = (language) => {
+    i18n.changeLanguage(language)
+    applyLanguage(language)
+  }
+
+  const onLogout = async () => {
+    await logout()
+    navigate('/', { replace: true })
+  }
+
   return (
-    <div className="app-shell">
-      <header className="topbar">
-        <div className="brand"><span className="brand-mark" aria-hidden="true">+</span><span>{t('appName')}</span></div>
+    <header className="topbar">
+      <Link className="brand text-decoration-none" to="/">
+        <span className="brand-mark" aria-hidden="true">+</span>
+        <span>{t('appName')}</span>
+      </Link>
+      <nav className="topbar-nav">
+        <Link to="/">{t('home')}</Link>
+        {user ? (
+          <>
+            <Link to={dashboardPathFor(user)}>{t('dashboard')}</Link>
+            <button type="button" className="btn btn-outline-teal btn-sm" onClick={onLogout}>
+              {t('logout')}
+            </button>
+          </>
+        ) : (
+          <>
+            <Link to="/patient/login">{t('login')}</Link>
+            <Link to="/patient/register">{t('register')}</Link>
+          </>
+        )}
         <div className="language-toggle" role="group" aria-label="Language">
-          <button type="button" className={i18n.language === 'en' ? 'active' : ''} onClick={() => changeLanguage('en')}>EN</button>
-          <button type="button" className={i18n.language === 'ur' ? 'active' : ''} onClick={() => changeLanguage('ur')}>اردو</button>
+          <button type="button" className={i18n.language === 'en' ? 'active' : ''}
+            onClick={() => changeLanguage('en')}>EN</button>
+          <button type="button" className={i18n.language === 'ur' ? 'active' : ''}
+            onClick={() => changeLanguage('ur')}>اردو</button>
         </div>
-      </header>
-      <main className="container hero">
-        <h1>{t('appName')}</h1>
-        <p className="tagline">{t('tagline')}</p>
-        <form className="search-box" onSubmit={onSearch}>
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('searchPlaceholder')} aria-label={t('search')} />
-          <button type="submit">{t('search')}</button>
-        </form>
-        {notice && <p className="notice" role="status">{notice}</p>}
-        <div className="row g-4 role-cards">
-          <div className="col-md-6">
-            <button type="button" className="role-card" onClick={() => setNotice(t('comingSoon'))}>
-              <span className="role-icon" aria-hidden="true">🧑</span>
-              <span className="role-title">{t('patientTitle')}</span>
-              <span className="role-text">{t('patientText')}</span>
-            </button>
-          </div>
-          <div className="col-md-6">
-            <button type="button" className="role-card" onClick={() => setNotice(t('comingSoon'))}>
-              <span className="role-icon" aria-hidden="true">🩺</span>
-              <span className="role-title">{t('doctorTitle')}</span>
-              <span className="role-text">{t('doctorText')}</span>
-            </button>
-          </div>
-        </div>
-      </main>
-    </div>
+      </nav>
+    </header>
   )
 }
 
 export default function App() {
-  return (<Routes><Route path="/" element={<Home />} /><Route path="*" element={<Home />} /></Routes>)
+  return (
+    <div className="app-shell">
+      <Header />
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/patient/register" element={<RegisterPatientPage />} />
+        <Route path="/patient/login" element={<LoginPage role="user" />} />
+        <Route path="/doctor/register" element={<RegisterDoctorPage />} />
+        <Route path="/doctor/login" element={<LoginPage role="doctor" />} />
+        <Route path="/login" element={<Navigate to="/patient/login" replace />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/patient/dashboard" element={(
+          <ProtectedRoute role="user"><DashboardPage /></ProtectedRoute>
+        )} />
+        <Route path="/doctor/dashboard" element={(
+          <ProtectedRoute role="doctor"><DashboardPage /></ProtectedRoute>
+        )} />
+        <Route path="/dashboard" element={(
+          <ProtectedRoute><DashboardPage /></ProtectedRoute>
+        )} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </div>
+  )
 }

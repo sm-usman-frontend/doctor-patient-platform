@@ -53,3 +53,12 @@ Stack requested: PHP Laravel REST API (document mein 11, security advisories ki 
 - PHP 8.3, Composer, Laravel 12.77, Sanctum 4.5, React Vite frontend scaffold ho gaya.
 - Core migrations aur seeders (provinces, cities, aliases, specializations, settings) ban gaye.
 - Health endpoint: `GET /api/v1/health`.
+
+## Phase 2 status (2026-12-15)
+- Auth mukammal: patient/doctor registration, login, logout, /me, change password,
+  forgot/reset password, role middleware, Super Admin seeder (.env se).
+- Doctor registration par status pending, pending doctor login par Under Review screen.
+- Public lookups: provinces, cities, specializations.
+- Frontend pages: patient/doctor register aur login, forgot/reset, dashboards,
+  protected routes, English/Urdu RTL.
+- Tests: backend 17 passed, frontend build pass, migrate:fresh --seed SQLite pass.

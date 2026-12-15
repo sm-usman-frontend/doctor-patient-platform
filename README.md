@@ -54,6 +54,52 @@ npm run dev
 Frontend aam tor par `http://localhost:5173` par khulega.
 Production build check: `npm run build`
 
+## Phase 2: Auth aur Registration
+Tamam API jawab ek hi format mein hain: `success`, `message`, `data`, aur
+ghalti par `errors`. Login ke baad Sanctum Bearer token milta hai.
+
+| Method | Endpoint | Kaam |
+|---|---|---|
+| POST | `/api/v1/auth/register-user` | Patient signup |
+| POST | `/api/v1/auth/register-doctor` | Doctor signup, status `pending` bane ga |
+| POST | `/api/v1/auth/login` | Login, pending doctor ko status bhi mile ga |
+| POST | `/api/v1/auth/logout` | Mojooda token khatam (login lazmi) |
+| GET | `/api/v1/me` | Apni profile (login lazmi) |
+| PUT | `/api/v1/me` | Name, phone, language badlo, email/role nahi |
+| POST | `/api/v1/auth/change-password` | Password badlo, baaki devices logout |
+| POST | `/api/v1/auth/forgot-password` | Reset link email, jawab hamesha generic |
+| POST | `/api/v1/auth/reset-password` | Token se naya password, token ek dafa chale ga |
+| GET | `/api/v1/provinces` | Provinces dropdown |
+| GET | `/api/v1/cities` | Cities dropdown |
+| GET | `/api/v1/specializations` | Specializations dropdown |
+| GET | `/api/v1/admin/me` | Sirf admin role ke liye |
+
+Frontend pages: `/patient/register`, `/patient/login`, `/doctor/register`,
+`/doctor/login`, `/forgot-password`, `/reset-password`,
+`/patient/dashboard`, `/doctor/dashboard`. Pending doctor ko login ke baad
+Under Review screen nazar aayegi.
+
+### Super Admin banana
+Koi default admin password code mein nahi hai. Apni asal `backend/.env`
+file mein ye teenon set karo (asal password GitHub par kabhi mat bhejo):
+
+```bash
+ADMIN_NAME="Super Admin"
+ADMIN_EMAIL=apki-admin-email@example.com
+ADMIN_PASSWORD=ek-mazboot-password
+```
+
+Phir chalao:
+
+```bash
+cd backend
+php artisan db:seed --class=SuperAdminSeeder
+```
+
+Agar ye teenon set na hon to seeder admin nahi banaye ga aur saaf message de ga.
+Password reset email ke link ke liye `.env` mein `FRONTEND_URL` bhi set rakho,
+maslan `FRONTEND_URL=http://localhost:5173`.
+
 ## Rule
 Password, token ya asal `.env` file kabhi code, chat ya GitHub par nahi bhejna.
 Payment account numbers Super Admin panel ki settings se aayenge, code mein hardcode nahi honge.

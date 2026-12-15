@@ -12,6 +12,7 @@ class DatabaseSeeder extends Seeder
             LocationSeeder::class,
             SpecializationSeeder::class,
             SettingsSeeder::class,
+            SuperAdminSeeder::class,
         ]);
     }
 }
