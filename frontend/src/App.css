@@ -1,0 +1,22 @@
+:root{--teal:#0e9aa7;--teal-dark:#0b7c86;--navy:#12324a;--mint:#eaf7f5;--accent:#f4a261}
+body{background:var(--mint);color:var(--navy);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+html[dir="rtl"] body{font-family:"Noto Nastaliq Urdu",system-ui,sans-serif;line-height:2}
+.app-shell{min-height:100vh}
+.topbar{display:flex;justify-content:space-between;align-items:center;padding:1rem clamp(1rem,4vw,3rem);background:#fff;box-shadow:0 2px 12px rgba(18,50,74,.08)}
+.brand{display:flex;align-items:center;gap:.6rem;font-weight:700;font-size:1.1rem}
+.brand-mark{display:inline-flex;align-items:center;justify-content:center;width:2rem;height:2rem;border-radius:.6rem;background:var(--teal);color:#fff;font-size:1.3rem;line-height:1}
+.language-toggle{display:flex;border:1px solid #cfe3e1;border-radius:999px;overflow:hidden}
+.language-toggle button{border:0;background:#fff;padding:.35rem .9rem;font-weight:600;color:var(--navy)}
+.language-toggle button.active{background:var(--teal);color:#fff}
+.hero{text-align:center;padding:clamp(2rem,6vw,4.5rem) 1rem 3rem}
+.hero h1{font-weight:800;color:var(--navy)}
+.tagline{color:#40606f;font-size:1.1rem;margin-bottom:2rem}
+.search-box{display:flex;gap:.5rem;max-width:720px;margin:0 auto;background:#fff;padding:.5rem;border-radius:999px;box-shadow:0 8px 30px rgba(18,50,74,.12)}
+.search-box input{flex:1;border:0;outline:none;padding:.5rem 1rem;background:transparent;min-width:0}
+.search-box button{border:0;border-radius:999px;background:var(--accent);color:#3a2408;font-weight:700;padding:.5rem 1.4rem}
+.notice{margin-top:1rem;color:var(--teal-dark);font-weight:600}
+.role-cards{max-width:860px;margin:2.5rem auto 0}
+.role-card{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;gap:.5rem;padding:2rem 1.5rem;border:2px solid transparent;border-radius:1.25rem;background:#fff;box-shadow:0 8px 24px rgba(18,50,74,.1);transition:transform .18s ease,border-color .18s ease;color:var(--navy)}
+.role-card:hover,.role-card:focus-visible{transform:translateY(-4px);border-color:var(--teal)}
+.role-icon{font-size:2.6rem}.role-title{font-size:1.4rem;font-weight:800}.role-text{color:#40606f}
+@media (prefers-reduced-motion:reduce){.role-card{transition:none}.role-card:hover{transform:none}}

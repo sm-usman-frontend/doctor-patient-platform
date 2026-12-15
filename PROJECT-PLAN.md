@@ -2,7 +2,7 @@
 
 Date started: 2026-12-15
 Owner: Usman (hacker)
-Stack requested: PHP Laravel 11 REST API, MySQL 8, ReactJS (Vite) + Bootstrap 5, English + Urdu RTL + Roman Urdu search, Web + Android + iOS (Capacitor)
+Stack requested: PHP Laravel REST API (document mein 11, security advisories ki wajah se Laravel 12 use kiya gaya), MySQL 8, ReactJS (Vite) + Bootstrap 5, English + Urdu RTL + Roman Urdu search, Web + Android + iOS (Capacitor)
 
 ## Tool check on Muse computer (2026-12-15)
 - Node v24.22.1: available
@@ -48,3 +48,8 @@ Stack requested: PHP Laravel 11 REST API, MySQL 8, ReactJS (Vite) + Bootstrap 5,
 - One review per user per doctor
 - Search examples must pass: Dil ka doctor in Peshawar; Skin Specialist in Islamabad; Bachon ka doctor; Dr Ahmed in Lahore; Urdu query for cardiologist Peshawar
 - Subscription renewal system (added 2026-12-15, full detail in `docs/subscription-renewal-system.md`): approved doctor gets joining date and ending date 30 days later, reminder 3 days before, Super Admin notification on expiry, admin message shown as top banner in doctor app/web, Resubscription button in doctor profile showing admin-set EasyPaisa/JazzCash accounts with payment screenshot upload, admin approval auto-sets new 30-day period and unlocks, expiry gets a 3-day grace period with warning banner (user decision 2026-12-15), then non-renewal hides listing and locks dashboard to a lock screen showing admin contact 03205584403 with call/WhatsApp and Resubscription buttons.
+
+## Phase 1 status (2026-12-15)
+- PHP 8.3, Composer, Laravel 12.77, Sanctum 4.5, React Vite frontend scaffold ho gaya.
+- Core migrations aur seeders (provinces, cities, aliases, specializations, settings) ban gaye.
+- Health endpoint: `GET /api/v1/health`.
