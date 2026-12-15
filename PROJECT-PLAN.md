@@ -1,0 +1,50 @@
+# Doctor-Patient Platform - Project Plan
+
+Date started: 2026-12-15
+Owner: Usman (hacker)
+Stack requested: PHP Laravel 11 REST API, MySQL 8, ReactJS (Vite) + Bootstrap 5, English + Urdu RTL + Roman Urdu search, Web + Android + iOS (Capacitor)
+
+## Tool check on Muse computer (2026-12-15)
+- Node v24.22.1: available
+- npm 10.9.4: available
+- Git 2.43.0: available
+- Python 3.12.3, SQLite3, FFmpeg/ffprobe: available
+- PHP: not installed yet, can be installed on this Linux machine
+- Composer: not installed yet, can be installed
+- MySQL: not installed yet, can use MariaDB/MySQL locally for dev or SQLite for early tests, MySQL 8 for production
+- Visual Studio Code: not needed. Muse writes, runs and tests code directly on its own computer. Code lives in ~/workspace/doctor-patient-platform/ and can be delivered as ZIP or pushed to GitHub if user provides repo access.
+
+## Important limits to tell user honestly
+- iOS final build/signing needs macOS + Xcode + Apple Developer account. This Linux machine cannot produce a signed iOS App Store build. Capacitor iOS project can be prepared here, final build needs Mac / cloud Mac CI.
+- Android build is possible on Linux with Android SDK + JDK, signing key and Google Play account needed for release.
+- Production launch needs: domain, hosting/VPS, SSL, SMTP email, EasyPaisa/JazzCash account title+number, admin email, logo/app name, privacy policy/terms.
+- This is a large multi-phase product, not a one-message build. Deliver phase by phase with runnable code and tests.
+
+## Decisions needed from user (defaults proposed)
+1. App/platform name + logo (default: placeholder name/logo until provided)
+2. Payment: doctor can submit without screenshot but admin cannot approve until screenshot exists (recommended default)
+3. EasyPaisa / JazzCash number + account title (can add later in admin settings, placeholders for dev)
+4. Super Admin email (placeholder for dev, change before launch)
+5. Delivery: ZIP download vs GitHub repo (default: ZIP + local workspace)
+6. Hosting/domain for live launch (later phase)
+
+## Phases
+1. Setup: Laravel API + React Vite, DB migrations/seeders (provinces, cities, specializations, aliases)
+2. Auth & roles: patient, doctor, admin, password reset
+3. Doctor registration multi-step, uploads, payment screenshot, status lifecycle
+4. Admin panel: approve/reject, emails, settings, audit log
+5. Doctor dashboard
+6. Patient listing, profile, reviews
+7. Multilingual smart search (EN/Urdu/Roman Urdu) + tests for 5 sample queries
+8. i18n/RTL polish, animations, hero
+9. SEO, security hardening, tests
+10. Capacitor Android/iOS project, Get App banner, store release prep
+
+## Core rules from document
+- Unique email, never plain-text passwords in DB/email/logs
+- Only approved doctors visible to patients
+- Image max 5 MB, clinic video max 15 sec / 10 MB, client + server check
+- Payment screenshots private, admin only
+- One review per user per doctor
+- Search examples must pass: Dil ka doctor in Peshawar; Skin Specialist in Islamabad; Bachon ka doctor; Dr Ahmed in Lahore; Urdu query for cardiologist Peshawar
+- Subscription renewal system (added 2026-12-15, full detail in `docs/subscription-renewal-system.md`): approved doctor gets joining date and ending date 30 days later, reminder 3 days before, Super Admin notification on expiry, admin message shown as top banner in doctor app/web, Resubscription button in doctor profile showing admin-set EasyPaisa/JazzCash accounts with payment screenshot upload, admin approval auto-sets new 30-day period and unlocks, expiry gets a 3-day grace period with warning banner (user decision 2026-12-15), then non-renewal hides listing and locks dashboard to a lock screen showing admin contact 03205584403 with call/WhatsApp and Resubscription buttons.
