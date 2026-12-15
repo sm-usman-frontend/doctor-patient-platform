@@ -59,9 +59,14 @@ export function AuthProvider({ children }) {
     clearSession()
   }, [clearSession])
 
+  const deleteAccount = useCallback(async (currentPassword) => {
+    await api.delete('/me', { data: { current_password: currentPassword } })
+    clearSession()
+  }, [clearSession])
+
   const value = useMemo(() => ({
-    user, setUser, loading, login, registerPatient, registerDoctor, logout,
-  }), [user, loading, login, registerPatient, registerDoctor, logout])
+    user, setUser, loading, login, registerPatient, registerDoctor, logout, deleteAccount,
+  }), [user, loading, login, registerPatient, registerDoctor, logout, deleteAccount])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

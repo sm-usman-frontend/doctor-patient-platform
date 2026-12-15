@@ -17,8 +17,10 @@ use App\Services\DoctorRegistrationService;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class AuthController extends Controller
@@ -69,6 +71,13 @@ class AuthController extends Controller
             return $this->error('These credentials do not match our records.', 401, [
                 'email' => ['These credentials do not match our records.'],
             ]);
+        }
+
+        // Admin ne patient suspend kiya ho to naya token bhi na mile.
+        // Doctor ki suspension doctor status mein hoti hai, woh login karke
+        // suspended screen dekh sakta hai, is liye yahan sirf user status hai.
+        if ($user->status !== 'active') {
+            return $this->error('Your account is not active. Please contact the admin.', 403);
         }
 
         return $this->authResponse($user, 'Logged in successfully.');
@@ -129,6 +138,112 @@ class AuthController extends Controller
             ->delete();
 
         return $this->success(null, 'Password changed successfully.');
+    }
+
+    /**
+     * Apna account delete karna (app store ki shart).
+     *
+     * Password confirm lazmi hai. Super Admin is tareeqay se delete nahi
+     * ho sakta. Patient ke reviews delete ho jate hain aur mutasir
+     * doctors ki rating dobara calculate hoti hai. Doctor ki public
+     * profile, media, timings, messages aur payment screenshots hat
+     * jate hain. Payment ka sirf ghair-shakhsi record (amount, method,
+     * status, period) accounting ke liye rehta hai, naam/email/phone/
+     * password aur screenshot nahi rehte.
+     */
+    public function deleteAccount(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        if ($user->role === 'admin') {
+            return $this->error('The Super Admin account cannot be deleted here.', 403);
+        }
+
+        $data = $request->validate([
+            'current_password' => ['required', 'string'],
+        ]);
+        if (! Hash::check($data['current_password'], $user->password)) {
+            return $this->error('The given data was invalid.', 422, [
+                'current_password' => ['The current password is incorrect.'],
+            ]);
+        }
+
+        $publicFiles = [];
+        $privateFiles = [];
+
+        DB::transaction(function () use ($user, &$publicFiles, &$privateFiles) {
+            if ($user->role === 'user') {
+                $doctorIds = $user->reviews()->pluck('doctor_id')->unique();
+                $user->reviews()->delete();
+                foreach ($doctorIds as $doctorId) {
+                    \App\Models\Doctor::find($doctorId)?->recalculateRating();
+                }
+            }
+
+            $doctor = $user->doctor()->first();
+            if ($doctor) {
+                foreach ([$doctor->profile_image, $doctor->clinic_image, $doctor->clinic_video] as $path) {
+                    if ($path) {
+                        $publicFiles[] = $path;
+                    }
+                }
+                foreach ($doctor->registrationPayments()->get() as $payment) {
+                    if ($payment->screenshot_path) {
+                        $privateFiles[] = $payment->screenshot_path;
+                    }
+                    $payment->update(['screenshot_path' => null]);
+                }
+
+                $doctor->availabilities()->delete();
+                $doctor->messages()->delete();
+                $doctor->reviews()->delete();
+                \App\Models\AdminNotification::where('doctor_id', $doctor->id)->delete();
+
+                $doctor->forceFill([
+                    'name' => 'Deleted doctor',
+                    'name_ur' => null,
+                    'slug' => 'deleted-doctor-'.$doctor->id,
+                    'qualifications' => '',
+                    'pmdc_number' => null,
+                    'pmdc_verified' => false,
+                    'clinic_name' => null,
+                    'address' => '',
+                    'fee' => null,
+                    'about' => '',
+                    'about_ur' => null,
+                    'profile_image' => null,
+                    'clinic_image' => null,
+                    'clinic_video' => null,
+                    'status' => 'expired',
+                    'rejection_reason' => null,
+                    'subscription_status' => 'locked',
+                    'rating_avg' => 0,
+                    'rating_count' => 0,
+                    'search_text' => null,
+                ])->save();
+                $doctor->delete();
+            }
+
+            $user->tokens()->delete();
+            DB::table('password_reset_tokens')->where('email', $user->email)->delete();
+            $user->forceFill([
+                'name' => 'Deleted user',
+                'email' => 'deleted-'.$user->id.'@deleted.invalid',
+                'phone' => null,
+                'password' => Str::random(64),
+                'remember_token' => null,
+                'status' => 'suspended',
+            ])->save();
+            $user->delete();
+        });
+
+        foreach ($publicFiles as $path) {
+            Storage::disk('public')->delete($path);
+        }
+        foreach ($privateFiles as $path) {
+            Storage::disk('private')->delete($path);
+        }
+
+        return $this->success(null, 'Your account has been deleted.');
     }
 
     public function forgotPassword(ForgotPasswordRequest $request): JsonResponse

@@ -30,27 +30,30 @@ Route::prefix('v1')->group(function () {
     // Search smart hai: English, Urdu aur Roman Urdu ek hi box mein.
     Route::get('/home', [PublicDoctorController::class, 'home']);
     Route::get('/doctors', [PublicDoctorController::class, 'index'])
-        ->middleware('throttle:90,1');
+        ->middleware('throttle:search');
     Route::get('/search/suggestions', [PublicDoctorController::class, 'suggestions'])
-        ->middleware('throttle:180,1');
+        ->middleware('throttle:suggestions');
     Route::get('/doctors/{slug}', [PublicDoctorController::class, 'show']);
 
     Route::prefix('auth')->group(function () {
         Route::post('/register-user', [AuthController::class, 'registerUser'])
-            ->middleware('throttle:10,1');
+            ->middleware('throttle:register');
         Route::post('/register-doctor', [AuthController::class, 'registerDoctor'])
-            ->middleware('throttle:10,1');
+            ->middleware('throttle:register');
         Route::post('/login', [AuthController::class, 'login'])
-            ->middleware('throttle:10,1');
+            ->middleware('throttle:login');
         Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])
-            ->middleware('throttle:5,1');
+            ->middleware('throttle:forgot-password');
         Route::post('/reset-password', [AuthController::class, 'resetPassword'])
-            ->middleware('throttle:10,1');
+            ->middleware('throttle:password-action');
     });
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/auth/logout', [AuthController::class, 'logout']);
-        Route::post('/auth/change-password', [AuthController::class, 'changePassword']);
+        Route::post('/auth/change-password', [AuthController::class, 'changePassword'])
+            ->middleware('throttle:password-action');
+        Route::delete('/me', [AuthController::class, 'deleteAccount'])
+            ->middleware('throttle:password-action');
         Route::get('/me', [AuthController::class, 'me']);
         Route::put('/me', [AuthController::class, 'updateMe']);
         // Phase 1 wala purana route bhi wohi jawab dega.
@@ -58,16 +61,16 @@ Route::prefix('v1')->group(function () {
 
         // Patient reviews: sirf role:user, doctor/admin ko 403 milega.
         Route::post('/doctors/{slug}/reviews', [ReviewController::class, 'store'])
-            ->middleware('throttle:20,1');
+            ->middleware('throttle:reviews');
         Route::put('/doctors/{slug}/reviews/{review}', [ReviewController::class, 'update'])
-            ->middleware('throttle:20,1');
+            ->middleware('throttle:reviews');
         Route::delete('/doctors/{slug}/reviews/{review}', [ReviewController::class, 'destroy'])
-            ->middleware('throttle:20,1');
+            ->middleware('throttle:reviews');
         Route::get('/patient/reviews', [ReviewController::class, 'patientReviews']);
         Route::put('/patient/reviews/{review}', [ReviewController::class, 'updatePatientReview'])
-            ->middleware('throttle:20,1');
+            ->middleware('throttle:reviews');
         Route::delete('/patient/reviews/{review}', [ReviewController::class, 'destroyPatientReview'])
-            ->middleware('throttle:20,1');
+            ->middleware('throttle:reviews');
 
         // Doctor dashboard: sirf role:doctor, doctor sirf apna data.
         Route::prefix('doctor')->middleware('role:doctor')->group(function () {
@@ -83,7 +86,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/messages/{message}/read', [DoctorController::class, 'markMessageRead']);
             Route::get('/resubscription', [DoctorController::class, 'resubscription']);
             Route::post('/resubscription', [DoctorController::class, 'submitResubscription'])
-                ->middleware('throttle:10,1');
+                ->middleware('throttle:resubscription');
         });
 
         // Super Admin panel: tamam routes sirf role:admin ke liye.

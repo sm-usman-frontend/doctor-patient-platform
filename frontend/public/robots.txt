@@ -1,0 +1,24 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /patient/dashboard
+Disallow: /doctor/dashboard
+Disallow: /doctor/profile
+Disallow: /doctor/availability
+Disallow: /doctor/media
+Disallow: /doctor/reviews
+Disallow: /doctor/messages
+Disallow: /doctor/resubscription
+Disallow: /doctor/password
+Disallow: /dashboard
+Disallow: /patient/login
+Disallow: /doctor/login
+Disallow: /admin/login
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /api/
+
+# Production server par /sitemap.xml ko Laravel backend ke sitemap
+# route par proxy karein. Backend wala /robots.txt asal domain ke
+# sath mukammal Sitemap URL deta hai.
+Sitemap: /sitemap.xml

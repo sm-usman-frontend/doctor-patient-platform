@@ -20,6 +20,8 @@ use Throwable;
 
 class DoctorRegistrationService
 {
+    public function __construct(private ImageSanitizer $images) {}
+
     /**
      * Doctor register karo. Files pehle store hoti hain, phir DB transaction
      * chalta hai. Beech mein koi error aye to upload hui files saaf kar di
@@ -34,8 +36,8 @@ class DoctorRegistrationService
 
         try {
             $paths = [
-                'profile_image' => $this->storePublic($files['profile_picture'] ?? null, 'doctors/profile', $stored),
-                'clinic_image' => $this->storePublic($files['clinic_image'] ?? null, 'doctors/clinic', $stored),
+                'profile_image' => $this->storePublicImage($files['profile_picture'] ?? null, 'doctors/profile', $stored),
+                'clinic_image' => $this->storePublicImage($files['clinic_image'] ?? null, 'doctors/clinic', $stored),
                 'clinic_video' => $this->storePublic($files['clinic_video'] ?? null, 'doctors/clinic-video', $stored),
             ];
             // Payment screenshot private disk par, is ka public URL kabhi nahi banta.
@@ -160,13 +162,26 @@ class DoctorRegistrationService
         return $path;
     }
 
+    /** Tasveer dobara encode hoti hai taake EXIF/GPS metadata hat jaye. */
+    private function storePublicImage(?UploadedFile $file, string $folder, array &$stored): ?string
+    {
+        if (! $file) {
+            return null;
+        }
+        $path = $this->images->store($file, 'public', $folder);
+        $stored[] = ['public', $path];
+
+        return $path;
+    }
+
     /** @param  array<int, array{0: string, 1: string}>  $stored */
     private function storePrivate(?UploadedFile $file, string $folder, array &$stored): ?string
     {
         if (! $file) {
             return null;
         }
-        $path = $file->store($folder, 'private');
+        // Screenshot bhi sanitized hota hai, lekin hamesha private disk par.
+        $path = $this->images->store($file, 'private', $folder);
         $stored[] = ['private', $path];
 
         return $path;

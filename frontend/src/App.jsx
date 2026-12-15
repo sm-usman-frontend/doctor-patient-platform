@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { applyLanguage } from './i18n'
 import { dashboardPathFor, useAuth } from './auth/AuthContext'
@@ -23,6 +23,8 @@ import {
   DoctorAvailabilityPage, DoctorDashboardPage, DoctorMediaPage, DoctorMessagesPage,
   DoctorPasswordPage, DoctorProfilePage, DoctorResubscriptionPage, DoctorReviewsPage,
 } from './pages/doctor/DoctorPages'
+import Seo from './components/Seo'
+import { MedicalDisclaimerPage, PrivacyPolicyPage, TermsPage } from './pages/legal/LegalPages'
 import './App.css'
 
 function ProtectedRoute({ role, children }) {
@@ -46,11 +48,15 @@ function Header() {
   const { t, i18n } = useTranslation()
   const { user, logout } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
     const [menuOpen, setMenuOpen] = useState(false)
 
   const changeLanguage = (language) => {
     i18n.changeLanguage(language)
     applyLanguage(language)
+    const params = new URLSearchParams(location.search)
+    params.set('lang', language)
+    navigate(`${location.pathname}?${params.toString()}`, { replace: true })
   }
 
   const onLogout = async () => {
@@ -119,6 +125,9 @@ function Footer() {
             <li><Link to="/doctors">{t('browseDoctors')}</Link></li>
             <li><Link to="/patient/register">{t('registerAsPatient')}</Link></li>
             <li><Link to="/patient/login">{t('loginAsPatient')}</Link></li>
+            <li><Link to="/privacy-policy">{t('privacyPolicy')}</Link></li>
+            <li><Link to="/terms">{t('termsOfService')}</Link></li>
+            <li><Link to="/medical-disclaimer">{t('medicalDisclaimerTitle')}</Link></li>
           </ul>
         </div>
         <div>
@@ -193,15 +202,29 @@ function Splash() {
   )
 }
 
+function PrivateSeo() {
+  const { t } = useTranslation()
+  const { pathname } = useLocation()
+  const privatePath = /^(\/admin|\/patient\/(dashboard|login|register)|\/doctor\/(dashboard|profile|availability|media|reviews|messages|resubscription|password|login|register)|\/dashboard|\/forgot-password|\/reset-password)/.test(pathname)
+  if (!privatePath) return null
+  return <Seo title={t('appName')} description={t('footerAbout')} path={pathname} noindex />
+}
+
 export default function App() {
   return (
     <div className="app-shell">
       <Splash />
+      <PrivateSeo />
       <Header />
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/doctors" element={<DoctorsListingPage />} />
+        <Route path="/doctors/city/:slug" element={<DoctorsListingPage landingType="city" />} />
+        <Route path="/doctors/specialization/:slug" element={<DoctorsListingPage landingType="specialization" />} />
         <Route path="/doctors/:slug" element={<PublicDoctorProfilePage />} />
+        <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
+        <Route path="/terms" element={<TermsPage />} />
+        <Route path="/medical-disclaimer" element={<MedicalDisclaimerPage />} />
         <Route path="/patient/register" element={<RegisterPatientPage />} />
         <Route path="/patient/login" element={<LoginPage role="user" />} />
         <Route path="/doctor/register" element={<RegisterDoctorPage />} />

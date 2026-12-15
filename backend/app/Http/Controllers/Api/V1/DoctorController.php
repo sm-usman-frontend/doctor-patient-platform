@@ -14,6 +14,7 @@ use App\Models\RegistrationPayment;
 use App\Models\Setting;
 use App\Models\Specialization;
 use App\Services\AvailabilityValidator;
+use App\Services\ImageSanitizer;
 use App\Services\SmartSearchService;
 use App\Services\SubscriptionService;
 use App\Services\VideoDurationChecker;
@@ -190,7 +191,7 @@ class DoctorController extends Controller
         return $this->success($this->profileData($this->doctor($request)), 'Availability updated successfully.');
     }
 
-    public function updateMedia(Request $request, string $type, VideoDurationChecker $videoChecker): JsonResponse
+    public function updateMedia(Request $request, string $type, VideoDurationChecker $videoChecker, ImageSanitizer $images): JsonResponse
     {
         $doctor = $this->doctor($request);
         $this->ensureCanEdit($doctor);
@@ -215,7 +216,10 @@ class DoctorController extends Controller
         }
 
         $oldPath = $doctor->{$column};
-        $newPath = $file->store($folder, 'public');
+        // Tasveer EXIF/GPS ke baghair dobara encode ho kar save hoti hai.
+        $newPath = $type === 'clinic_video'
+            ? $file->store($folder, 'public')
+            : $images->store($file, 'public', $folder);
         $doctor->update([$column => $newPath]);
         if ($oldPath && $oldPath !== $newPath) {
             Storage::disk('public')->delete($oldPath);
@@ -316,7 +320,7 @@ class DoctorController extends Controller
         ], 'Resubscription details.');
     }
 
-    public function submitResubscription(Request $request, SubscriptionService $subscriptions): JsonResponse
+    public function submitResubscription(Request $request, SubscriptionService $subscriptions, ImageSanitizer $images): JsonResponse
     {
         $doctor = $this->doctor($request);
 
@@ -341,7 +345,7 @@ class DoctorController extends Controller
 
         /** @var UploadedFile $screenshot */
         $screenshot = $request->file('payment_screenshot');
-        $path = $screenshot->store('payment-screenshots', 'private');
+        $path = $images->store($screenshot, 'private', 'payment-screenshots');
 
         try {
             $payment = DB::transaction(function () use ($doctor, $data, $path, $subscriptions) {

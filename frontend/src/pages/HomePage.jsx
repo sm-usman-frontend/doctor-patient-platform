@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next'
 import api, { extractErrors } from '../api/client'
 import { DoctorCard } from './public/PublicPages'
 import SearchBox from '../components/SearchBox'
+import Seo from '../components/Seo'
+import { siteUrl } from '../utils/siteUrl'
 
 function localizedName(item, ur) {
   return ur && item.name_ur ? item.name_ur : item.name_en
@@ -129,6 +131,23 @@ export default function HomePage() {
 
   return (
     <main className="hero">
+      <Seo
+        title={t('seoHomeTitle')}
+        description={t('seoHomeDescription')}
+        path="/"
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@type': 'WebSite',
+          name: t('appName'),
+          url: siteUrl('/'),
+          inLanguage: ['en-PK', 'ur-PK'],
+          potentialAction: {
+            '@type': 'SearchAction',
+            target: `${siteUrl('/doctors')}?q={search_term_string}`,
+            'query-input': 'required name=search_term_string',
+          },
+        }}
+      />
       <section className="hero-band">
         <div className="container">
           <HeroIllustration />
@@ -206,7 +225,7 @@ export default function HomePage() {
               ) : (
               <div className="home-chip-grid">
                 {specializations.map((item) => (
-                  <Link key={item.id} className="home-chip" to={`/doctors?specialization_id=${item.id}`}>
+                  <Link key={item.id} className="home-chip" to={`/doctors/specialization/${item.slug}`}>
                     <span className="chip-icon" aria-hidden="true">
                       {specializationIcon(item.name_en)}
                     </span>
@@ -233,7 +252,7 @@ export default function HomePage() {
               ) : (
               <div className="home-chip-grid">
                 {cities.map((item) => (
-                  <Link key={item.id} className="home-chip" to={`/doctors?city_id=${item.id}`}>
+                  <Link key={item.id} className="home-chip" to={`/doctors/city/${item.slug}`}>
                     <span className="chip-icon" aria-hidden="true">📍</span>
                     <span>
                       <strong>{localizedName(item, ur)}</strong>

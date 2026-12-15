@@ -57,6 +57,9 @@ return [
     // Password reset email ka link React frontend par jata hai.
     'frontend_url' => env('FRONTEND_URL', 'http://localhost:5173'),
 
+    // CSP pehle report-only; launch par reports dekh kar false karein.
+    'csp_report_only' => (bool) env('CSP_REPORT_ONLY', true),
+
     /*
     |--------------------------------------------------------------------------
     | Application Timezone

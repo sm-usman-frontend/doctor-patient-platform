@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import api, { extractErrors } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
 import FormField, { FormAlert } from '../../components/FormField'
 import SearchBox from '../../components/SearchBox'
+import Seo from '../../components/Seo'
+import { siteUrl } from '../../utils/siteUrl'
+import DeleteAccountCard from '../../components/DeleteAccountCard'
 
 const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0]
 const DAY_KEYS = ['daySunday', 'dayMonday', 'dayTuesday', 'dayWednesday', 'dayThursday', 'dayFriday', 'daySaturday']
@@ -192,27 +195,18 @@ function InterpretedChips({ interpreted, onRemove }) {
   )
 }
 
-export function DoctorsListingPage() {
+export function DoctorsListingPage({ landingType = null }) {
   const { t, i18n } = useTranslation()
   const ur = i18n.language === 'ur'
   const [searchParams, setSearchParams] = useSearchParams()
+  const { slug: landingSlug } = useParams()
+  const navigate = useNavigate()
   const [filters, setFilters] = useState(() => filtersFromParams(searchParams))
   const [applied, setApplied] = useState(filters)
   const [page, setPage] = useState(1)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const appliedKey = useRef(JSON.stringify(filters))
-
-  // Search URL mein rehti hai: share link aur back button par
-  // wohi search aur filters wapas aa jayein.
-  useEffect(() => {
-    const parsed = filtersFromParams(searchParams)
-    const key = JSON.stringify(parsed)
-    if (key === appliedKey.current) return
-    appliedKey.current = key
-    setFilters(parsed)
-    setApplied(parsed)
-    setPage(1)
-  }, [searchParams])
+  const landingAppliedKey = useRef('')
 
   const lookups = useLoad(async () => {
     const [specializations, cities, provinces] = await Promise.all([
@@ -225,7 +219,46 @@ export function DoctorsListingPage() {
     }
   })
 
+  const landingItem = landingType === 'city'
+    ? (lookups.data?.cities || []).find((item) => item.slug === landingSlug)
+    : landingType === 'specialization'
+      ? (lookups.data?.specializations || []).find((item) => item.slug === landingSlug)
+      : null
+  const landingField = landingType === 'city' ? 'city_id' : 'specialization_id'
+  const landingMissing = Boolean(landingType && lookups.data && !landingItem)
+
+  // City/specialization landing URL asal filter mein badal jaye.
+  useEffect(() => {
+    if (!landingType || !landingItem) return
+    const key = `${landingType}:${landingSlug}:${landingItem.id}`
+    if (landingAppliedKey.current === key) return
+    landingAppliedKey.current = key
+    setFilters((current) => ({ ...current, [landingField]: String(landingItem.id) }))
+    setApplied((current) => {
+      const next = { ...current, [landingField]: String(landingItem.id) }
+      appliedKey.current = JSON.stringify(next)
+      return next
+    })
+    setPage(1)
+  }, [landingType, landingSlug, landingItem, landingField])
+
+  // Search URL mein rehti hai: share link aur back button par
+  // wohi search aur filters wapas aa jayein.
+  useEffect(() => {
+    const parsed = filtersFromParams(searchParams)
+    if (landingType && landingItem) parsed[landingField] = String(landingItem.id)
+    const key = JSON.stringify(parsed)
+    if (key === appliedKey.current) return
+    appliedKey.current = key
+    setFilters(parsed)
+    setApplied(parsed)
+    setPage(1)
+  }, [searchParams, landingType, landingItem, landingField])
+
   const listing = useLoad(async () => {
+    if (landingType && !landingItem) {
+      return { data: [], total: 0, current_page: 1, last_page: 1, interpreted: null, similar_results: false }
+    }
     const params = { page, per_page: 12, sort: applied.sort, locale: ur ? 'ur' : 'en' }
     Object.entries(applied).forEach(([key, value]) => {
       if (key === 'sort') return
@@ -236,7 +269,7 @@ export function DoctorsListingPage() {
       }
     })
     return (await api.get('/doctors', { params })).data.data
-  }, [applied, page, ur])
+  }, [applied, page, ur, landingType, landingItem])
 
   const update = (field) => (event) => {
     const value = event.target.type === 'checkbox' ? event.target.checked : event.target.value
@@ -250,11 +283,21 @@ export function DoctorsListingPage() {
     setPage(1)
     setFiltersOpen(false)
     const params = {}
+    const leavingLanding = Boolean(landingType && landingItem
+      && String(next[landingField] || '') !== String(landingItem.id))
     Object.entries(next).forEach(([key, value]) => {
       if (key === 'sort' && value === 'rating') return
+      if (landingType && key === landingField && !leavingLanding) return
       if (value !== '' && value !== false) params[key] = value === true ? '1' : value
     })
-    setSearchParams(params)
+    // Landing city/specialization badal jaye to saaf landing URL chor
+    // kar aam listing par wohi filters ke sath chale jayein.
+    if (leavingLanding) {
+      const query = new URLSearchParams(params).toString()
+      navigate(query ? `/doctors?${query}` : '/doctors')
+    } else {
+      setSearchParams(params)
+    }
   }
 
   const apply = (event) => {
@@ -262,7 +305,9 @@ export function DoctorsListingPage() {
     applyFilters(filters)
   }
 
-  const clear = () => applyFilters(EMPTY_FILTERS)
+  const clear = () => applyFilters(landingType && landingItem
+    ? { ...EMPTY_FILTERS, [landingField]: String(landingItem.id) }
+    : EMPTY_FILTERS)
 
   // Suggestion click ya search submit par foran search ho jaye.
   const searchNow = (text) => applyFilters({ ...filters, q: text })
@@ -275,11 +320,56 @@ export function DoctorsListingPage() {
     (city) => !filters.province_id || String(city.province_id) === String(filters.province_id),
   )
   const doctors = listing.data?.data || []
+  const landingName = landingItem ? localizedName(landingItem, ur) : ''
+  const landingPath = landingType ? `/doctors/${landingType}/${landingSlug}` : '/doctors'
+  const seoTitle = landingType === 'city' && landingItem
+    ? t('seoCityTitle', { city: landingName })
+    : landingType === 'specialization' && landingItem
+      ? t('seoSpecializationTitle', { specialization: landingName })
+      : t('seoDoctorsTitle')
+  const seoDescription = landingType === 'city' && landingItem
+    ? t('seoCityDescription', { city: landingName })
+    : landingType === 'specialization' && landingItem
+      ? t('seoSpecializationDescription', { specialization: landingName })
+      : t('seoDoctorsDescription')
+  const heading = landingType === 'city' && landingItem
+    ? t('doctorsInCity', { city: landingName })
+    : landingType === 'specialization' && landingItem
+      ? t('specializationDoctors', { specialization: landingName })
+      : t('findDoctor')
+  const headingText = landingType === 'city' && landingItem
+    ? t('doctorsInCityText', { city: landingName })
+    : landingType === 'specialization' && landingItem
+      ? t('specializationDoctorsText', { specialization: landingName })
+      : t('browseDoctorsText')
 
   return (
     <main className="container public-page">
-      <h1>{t('findDoctor')}</h1>
-      <p className="text-muted">{t('browseDoctorsText')}</p>
+      <Seo
+        title={seoTitle}
+        description={seoDescription}
+        path={landingPath}
+        noindex={landingMissing}
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@type': 'CollectionPage',
+          name: seoTitle,
+          description: seoDescription,
+          url: siteUrl(landingPath),
+          mainEntity: {
+            '@type': 'ItemList',
+            itemListElement: doctors.map((doctor, index) => ({
+              '@type': 'ListItem',
+              position: index + 1,
+              url: siteUrl(`/doctors/${doctor.slug}`),
+              name: doctorName(doctor, ur),
+            })),
+          },
+        }}
+      />
+      <h1>{heading}</h1>
+      <p className="text-muted">{headingText}</p>
+      {landingMissing && <div className="alert alert-warning" role="alert">{t('landingNotFound')}</div>}
       <button type="button" className="btn btn-outline-teal filters-toggle"
         aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)}>
         {t('filters')}
@@ -602,8 +692,75 @@ export function PublicDoctorProfilePage() {
     }
   }
 
+  const profilePath = `/doctors/${doctor.slug}`
+  const specializationName = localizedName(doctor.specialization, ur)
+  const cityName = localizedName(doctor.city, ur)
+  const profileTitle = t('seoDoctorTitle', {
+    name: doctorName(doctor, ur), specialization: specializationName, city: cityName,
+  })
+  const profileDescription = (about || t('seoDoctorDescription', {
+    name: doctorName(doctor, ur), specialization: specializationName, city: cityName,
+  })).slice(0, 160)
+  const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+  const physician = {
+    '@type': 'Physician',
+    '@id': `${siteUrl(profilePath)}#physician`,
+    name: doctorName(doctor, ur),
+    url: siteUrl(profilePath),
+    image: doctor.profile_image_url || undefined,
+    telephone: doctor.phone || undefined,
+    medicalSpecialty: doctor.specialization?.name_en,
+    description: profileDescription,
+    priceRange: doctor.fee ? `PKR ${doctor.fee}` : undefined,
+    address: doctor.address ? {
+      '@type': 'PostalAddress',
+      streetAddress: doctor.address,
+      addressLocality: doctor.city?.name_en,
+      addressRegion: doctor.province?.name_en,
+      addressCountry: 'PK',
+    } : undefined,
+    openingHoursSpecification: (doctor.availabilities || []).map((slot) => ({
+      '@type': 'OpeningHoursSpecification',
+      dayOfWeek: `https://schema.org/${dayNames[slot.day_of_week]}`,
+      opens: slot.start_time,
+      closes: slot.end_time,
+    })),
+  }
+  // Rating sirf asal visible reviews hon tabhi schema mein jaye.
+  if (doctor.rating_count > 0) {
+    physician.aggregateRating = {
+      '@type': 'AggregateRating',
+      ratingValue: Number(doctor.rating_avg).toFixed(2),
+      reviewCount: doctor.rating_count,
+      bestRating: 5,
+      worstRating: 1,
+    }
+  }
+  const schemaGraph = [physician]
+  if (doctor.clinic_name || doctor.address) {
+    schemaGraph.push({
+      '@type': 'MedicalClinic',
+      '@id': `${siteUrl(profilePath)}#clinic`,
+      name: doctor.clinic_name || doctorName(doctor, ur),
+      url: siteUrl(profilePath),
+      image: doctor.clinic_image_url || undefined,
+      telephone: doctor.phone || undefined,
+      address: physician.address,
+      medicalSpecialty: doctor.specialization?.name_en,
+    })
+    physician.worksFor = { '@id': `${siteUrl(profilePath)}#clinic` }
+  }
+
   return (
     <main className="container public-page">
+      <Seo
+        title={profileTitle}
+        description={profileDescription}
+        path={profilePath}
+        image={doctor.profile_image_url || undefined}
+        type="profile"
+        jsonLd={{ '@context': 'https://schema.org', '@graph': schemaGraph }}
+      />
       <Link to="/doctors"><span className="back-arrow" aria-hidden="true">←</span> {t('backToListing')}</Link>
       <section className="admin-card doctor-profile-header mt-3">
         {doctor.profile_image_url ? (
@@ -934,6 +1091,8 @@ export function PatientDashboardPage() {
           </button>
         </form>
       </section>
+
+      <DeleteAccountCard />
     </main>
   )
 }

@@ -3,6 +3,7 @@ import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import api, { extractErrors } from '../../api/client'
 import FormField, { FormAlert } from '../../components/FormField'
+import DeleteAccountCard from '../../components/DeleteAccountCard'
 
 const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0]
 const DAY_KEYS = ['daySunday', 'dayMonday', 'dayTuesday', 'dayWednesday', 'dayThursday', 'dayFriday', 'daySaturday']
@@ -165,7 +166,7 @@ function DoctorLayout({ title, dashboard, children }) {
     ['/doctor/resubscription', 'resubscription'], ['/doctor/password', 'passwordNav'],
   ] : [
     ['/doctor/dashboard', 'dashboardNav'], ['/doctor/messages', 'messagesNav'],
-    ['/doctor/resubscription', 'resubscription'],
+    ['/doctor/resubscription', 'resubscription'], ['/doctor/password', 'passwordNav'],
   ]
   return (
     <main className="container admin-page">
@@ -672,6 +673,7 @@ export function DoctorPasswordPage() {
           {busy ? t('pleaseWait') : t('changePassword')}
         </button>
       </form>
+      <DeleteAccountCard />
     </DoctorLayout>
   )
 }

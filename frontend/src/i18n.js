@@ -3,7 +3,10 @@ import { initReactI18next } from 'react-i18next'
 import en from './locales/en.json'
 import ur from './locales/ur.json'
 
-const savedLanguage = localStorage.getItem('language') || 'en'
+const queryLanguage = new URLSearchParams(window.location.search).get('lang')
+const savedLanguage = ['en', 'ur'].includes(queryLanguage)
+  ? queryLanguage
+  : localStorage.getItem('language') || 'en'
 
 i18n.use(initReactI18next).init({
   resources: {

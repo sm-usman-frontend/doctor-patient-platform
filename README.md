@@ -377,3 +377,126 @@ mashhoor searches ke button aate hain.
   tasveeron par lazy loading aur fix size taake page uchle nahi.
 - Ek purana bug bhi theek kiya: `/doctor/profile` par ghalti se public
   profile page laga tha, ab doctor ka asal profile edit page khulta hai.
+
+## Phase 9: SEO aur security hardening
+
+### SEO jo lag gaya
+- Home, doctors listing, doctor profile, city landing page
+  (`/doctors/city/peshawar`) aur specialization landing page
+  (`/doctors/specialization/cardiologist`) ka alag title aur meta
+  description English/Urdu ke hisab se banta hai. Doctor profile ke
+  title mein naam, specialization aur city aata hai.
+- Canonical link, `hreflang` English/Urdu (`?lang=en`, `?lang=ur`),
+  Open Graph aur Twitter card tags lag gaye hain. Share par doctor ki
+  profile tasveer istemal hoti hai, tasveer na ho to placeholder logo.
+- Schema.org JSON-LD: home par `WebSite` + `SearchAction`, listing par
+  `CollectionPage` + `ItemList`, doctor profile par `Physician` aur
+  clinic ho to `MedicalClinic`. `AggregateRating` sirf tab jata hai
+  jab asal visible reviews hon, asal average/count ke sath. Koi fake
+  rating nahi banti.
+- Backend `GET /sitemap.xml` home, listing, legal pages, tamam public
+  doctor profiles, tamam city aur specialization pages `lastmod` ke
+  sath deta hai. Pending/rejected/suspended/expired doctor sitemap
+  mein kabhi nahi aata. Tamam URL backend `.env` ke `FRONTEND_URL` se
+  bante hain.
+- Backend `GET /robots.txt` public pages allow karta hai aur admin,
+  dashboards, login, password aur `/api/` disallow karta hai, sitemap
+  ka mukammal URL bhi deta hai. Frontend `public/robots.txt` bhi hai.
+- Frontend `.env` mein `VITE_SITE_URL` asal website domain par rakhein,
+  backend `.env` mein `FRONTEND_URL` bhi wohi domain ho.
+
+**Sach baat, prerender/SSR:** ye React SPA hai. SEO tags JavaScript
+chalne ke baad bante hain. Google aam taur par JavaScript chala kar
+index kar leta hai, lekin WhatsApp/Facebook share preview aksar
+JavaScript nahi chalate, is liye doctor profile share par har dafa
+sahi tasveer/naam ki guarantee nahi hai. Behtareen SEO ke liye launch
+par public pages (home, listing, city, specialization, doctor
+profile) ke liye prerender ya SSR lazmi lagayein, masalan build-time
+prerender service, Laravel se crawler ke liye meta HTML, ya public
+pages ko SSR framework par le jana. Is phase mein jhooti ranking ya
+share-preview guarantee nahi di gayi. Production server par frontend
+domain ke `/sitemap.xml` aur `/robots.txt` ko Laravel backend ke inhi
+routes par proxy karein taake asal domain wala sitemap mile.
+
+### Security jo lag gayi
+- Security headers har backend jawab par: `X-Content-Type-Options`,
+  `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`.
+  HSTS sirf production HTTPS par lagta hai.
+- CSP pehle `Content-Security-Policy-Report-Only` hai
+  (`CSP_REPORT_ONLY=true`) taake asal domain, storage, fonts aur
+  video dekh kar policy theek ki ja sakay aur site achanak toote nahi.
+  Launch ke baad browser reports saaf hon to `.env` mein
+  `CSP_REPORT_ONLY=false` karke asal CSP on karein. Frontend alag
+  static hosting par ho to yehi headers wahan web server/CDN se bhi
+  lagayein, Laravel headers sirf backend jawab par aate hain.
+- CORS sakht hai: sirf `CORS_ALLOWED_ORIGINS` mein likhi frontend
+  origins ko browser se API milegi. Ye khali ho to `FRONTEND_URL`
+  istemal hota hai. Production mein `*` kabhi mat rakhein.
+- Rate limits: login 5/minute email+IP aur 20/minute IP, registration
+  5/minute email+IP, forgot password 3/minute email+IP, password
+  change/delete 5/minute, search 60/minute, suggestions 120/minute,
+  reviews 10/minute, resubscription 5/minute.
+- Sanctum token expiry `.env` se hai:
+  `SANCTUM_TOKEN_EXPIRATION_MINUTES=10080` yani 7 din. Password change
+  par doosre tamam tokens khatam ho jate hain, password reset par bhi.
+- Role/IDOR audit: admin routes sirf admin, doctor routes sirf apna
+  doctor record, patient review sirf apna, doctor message sirf apna.
+  Suspended patient dobara login karke naya token nahi le sakta.
+- Tamam upload tasveerein (profile, clinic, payment screenshot) GD se
+  dobara encode hoti hain, is liye EXIF/GPS/camera metadata hat jata
+  hai. File naam random rehta hai. Payment screenshot hamesha private
+  disk par rehta hai aur sirf admin dekh sakta hai. Animated
+  WebP/PNG sanitized honay par pehla frame ban sakta hai.
+- Frontend mein `dangerouslySetInnerHTML` istemal nahi hota, doctor/
+  patient ka likha text React escape karke dikhata hai. JSON-LD bhi
+  `JSON.stringify` se banta hai, user ka HTML nahi chalta.
+
+### Account deletion aur legal pages
+- Patient dashboard aur doctor password page par **Delete account**
+  hai. `DELETE /api/v1/me` password confirm ke baghair kaam nahi
+  karta. Super Admin is tareeqay se delete nahi ho sakta.
+- Patient delete ho to login, tokens aur us ke reviews hat jate hain,
+  mutasir doctors ki rating dobara calculate hoti hai.
+- Doctor delete ho to public profile, media, timings, messages,
+  reviews aur payment screenshots hat jate hain. Sirf ghair-shakhsi
+  payment record (amount, method, status, period) accounting ke liye
+  rehta hai, naam/email/phone/password/screenshot nahi rehte.
+- Privacy Policy (`/privacy-policy`), Terms (`/terms`) aur Medical
+  Disclaimer (`/medical-disclaimer`) English/Urdu mein hain aur footer
+  se linked hain. Payment EasyPaisa/JazzCash aur screenshot sirf admin
+  ke dekhne ki baat privacy page par saaf likhi hai.
+- **Ye legal text qanooni mashwara nahi hai.** Launch se pehle
+  Pakistan ke wakeel se privacy policy, terms, medical disclaimer,
+  refund/renewal rules aur data retention lazmi check karwayein.
+
+### Production launch checklist
+1. `APP_ENV=production`, `APP_DEBUG=false`, mazboot `APP_KEY`, asal
+   `APP_URL`, `FRONTEND_URL`, `CORS_ALLOWED_ORIGINS` aur frontend
+   `VITE_SITE_URL` HTTPS domain par rakhein.
+2. Poori site HTTPS par ho, HTTP se HTTPS redirect ho. HSTS tabhi
+   asar karega. `.env` file web root se bahir/private ho, Git mein
+   kabhi na jaye, file permissions sakht hon.
+3. MySQL 8 par `migrate:fresh --seed` aur poora test asal database par
+   launch se pehle chalain. Abhi tests SQLite par hain, MySQL 8 test
+   baaki hai.
+4. Asal SMTP lagakar registration, approval, rejection, renewal aur
+   password reset emails test karein. Abhi mail log/array par test hui
+   hai, asal SMTP test baaki hai.
+5. Queue worker hamesha chale (`php artisan queue:work`) aur scheduler
+   cron har minute chale: `* * * * * php artisan schedule:run`.
+   Is ke baghair emails, reminder, grace aur lock waqt par nahi honge.
+6. Database backup rozana automatic ho, backup alag jagah rakhein aur
+   restore test bhi karein. Uploaded public/private files ka backup
+   bhi shamil ho.
+7. Server par PHP GD + EXIF, ffmpeg/ffprobe, sahi upload limits aur
+   private storage ki hifazat check karein. Private disk web se direct
+   accessible bilkul na ho.
+8. Logs rozana dekhein, failed jobs, 5xx errors, login rate-limit aur
+   zero-result searches par nazar rakhein. Log mein password ya payment
+   screenshot path kabhi na likhein.
+9. Super Admin mazboot password rakhe, EasyPaisa/JazzCash account
+   admin settings se bharein, aur CSP reports dekh kar
+   `CSP_REPORT_ONLY=false` karein.
+10. Public pages ke liye prerender/SSR aur sitemap/robots proxy launch
+    se pehle mukammal karein, phir Google Search Console mein sitemap
+    submit karke indexing check karein.
