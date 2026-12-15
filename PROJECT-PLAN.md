@@ -62,3 +62,14 @@ Stack requested: PHP Laravel REST API (document mein 11, security advisories ki 
 - Frontend pages: patient/doctor register aur login, forgot/reset, dashboards,
   protected routes, English/Urdu RTL.
 - Tests: backend 17 passed, frontend build pass, migrate:fresh --seed SQLite pass.
+
+## Phase 3 status (2026-12-15)
+- Doctor registration multi-step form: Account, Profile, Clinic, Payment, Submit,
+  progress bar, har step validation, success popup English/Urdu.
+- Uploads: profile picture 2 MB, clinic image 5 MB, clinic video MP4 10 MB/15 sec
+  (browser + server ffprobe check), payment screenshot 5 MB private disk par.
+- Payment methods endpoint settings table se fee aur EasyPaisa/JazzCash account deta
+  hai, account abhi khali hain, koi fake number nahi dikhta.
+- Availability per day multiple slots, overlap aur ghalat time reject.
+- Bina screenshot registration ho sakti hai, payment record tabhi banta hai jab
+  method ya screenshot diya jaye. Admin approval Phase 4 mein screenshot lazmi karega.

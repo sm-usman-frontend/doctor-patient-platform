@@ -12,12 +12,11 @@ use App\Http\Requests\Api\V1\RegisterUserRequest;
 use App\Http\Requests\Api\V1\ResetPasswordRequest;
 use App\Http\Requests\Api\V1\UpdateMeRequest;
 use App\Http\Resources\UserResource;
-use App\Models\Doctor;
 use App\Models\User;
+use App\Services\DoctorRegistrationService;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
@@ -43,42 +42,14 @@ class AuthController extends Controller
         return $this->authResponse($user, 'Patient account created successfully.', 201);
     }
 
-    public function registerDoctor(RegisterDoctorRequest $request): JsonResponse
+    public function registerDoctor(RegisterDoctorRequest $request, DoctorRegistrationService $service): JsonResponse
     {
-        $data = $request->validated();
-
-        $user = DB::transaction(function () use ($data) {
-            $user = User::create([
-                'name' => $data['name'],
-                'email' => $data['email'],
-                'phone' => $data['phone'],
-                'password' => $data['password'],
-                'role' => 'doctor',
-                'preferred_locale' => $data['preferred_locale'] ?? 'en',
-                'status' => 'active',
-            ]);
-
-            $doctor = Doctor::create([
-                'user_id' => $user->id,
-                'name' => $data['name'],
-                'specialization_id' => $data['specialization_id'],
-                'qualifications' => $data['qualifications'],
-                'experience_years' => $data['experience_years'],
-                'address' => $data['address'],
-                'city_id' => $data['city_id'],
-                'province_id' => $data['province_id'],
-                'about' => $data['about'],
-                'status' => 'pending',
-                'subscription_status' => 'pending',
-                'search_text' => trim($data['name'].' '.$data['qualifications']),
-            ]);
-
-            $doctor->update([
-                'slug' => Str::slug($data['name']).'-'.$doctor->id,
-            ]);
-
-            return $user;
-        });
+        $user = $service->register($request->validated(), [
+            'profile_picture' => $request->file('profile_picture'),
+            'clinic_image' => $request->file('clinic_image'),
+            'clinic_video' => $request->file('clinic_video'),
+            'payment_screenshot' => $request->file('payment_screenshot'),
+        ]);
 
         return $this->authResponse(
             $user,

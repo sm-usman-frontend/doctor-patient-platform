@@ -103,3 +103,34 @@ maslan `FRONTEND_URL=http://localhost:5173`.
 ## Rule
 Password, token ya asal `.env` file kabhi code, chat ya GitHub par nahi bhejna.
 Payment account numbers Super Admin panel ki settings se aayenge, code mein hardcode nahi honge.
+
+## Phase 3: Doctor multi-step registration, uploads aur payment
+Doctor register page ab 5 steps mein hai: Account, Profile, Clinic,
+Payment, Submit. Upar progress bar hai aur har step par validation hoti hai.
+
+| Method | Endpoint | Kaam |
+|---|---|---|
+| GET | `/api/v1/settings/payment-methods` | Fee aur EasyPaisa/JazzCash account, settings table se |
+| POST | `/api/v1/auth/register-doctor` | Multipart doctor registration, files samait |
+
+Upload limits, client aur server dono par check hotay hain:
+- Profile picture: JPG/PNG/WebP, zyada se zyada 2 MB
+- Clinic image: JPG/PNG/WebP, zyada se zyada 5 MB
+- Clinic video: MP4, zyada se zyada 10 MB aur 15 seconds. Duration browser
+  mein bhi check hoti hai aur server par **ffprobe** se dobara check hoti hai,
+  is liye production server par ffmpeg/ffprobe install hona lazmi hai.
+  Agar ffprobe kisi aur jagah ho to `.env` mein `FFPROBE_PATH` set karein.
+- Payment screenshot: JPG/PNG/WebP, zyada se zyada 5 MB. Ye **private disk**
+  par save hota hai, is ka koi public URL nahi banta aur registration ke
+  jawab mein is ka path bhi nahi aata. Sirf Super Admin dekh sakega (Phase 4).
+
+Payment rule: doctor bina screenshot bhi registration submit kar sakta hai,
+lekin admin tab tak approve nahi karega jab tak payment screenshot na mil
+jaye. EasyPaisa/JazzCash account number aur title settings table se aate
+hain, code mein hardcode nahi hain. Jab tak Super Admin account set nahi
+karta, payment step par saaf message aata hai ke account jald add hoga,
+koi fake number nahi dikhta.
+
+Availability: har din ke liye alag time slots bhej sakte hain, maslan
+Monday 09:00-13:00 aur 17:00-21:00. End time start se baad hona chahiye
+aur ek din ke slots overlap nahi honay chahiyein.

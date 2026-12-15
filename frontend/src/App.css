@@ -35,3 +35,22 @@ html[dir="rtl"] body{font-family:"Noto Nastaliq Urdu",system-ui,sans-serif;line-
 .auth-links a{color:var(--teal-dark);font-weight:700}
 .dashboard-details{margin-top:1.5rem}
 @media (prefers-reduced-motion:reduce){.role-card{transition:none}.role-card:hover{transform:none}}
+.step-progress{height:.65rem;margin-bottom:.75rem}
+.step-progress .progress-bar{background:var(--teal);transition:width .25s ease}
+.step-names{display:flex;flex-wrap:wrap;gap:.4rem 1rem;list-style:none;padding:0;margin:0 0 1.25rem;color:#40606f;font-size:.92rem}
+.step-names li.active{color:var(--teal-dark);font-weight:800}
+.step-buttons{display:flex;justify-content:space-between;gap:.75rem;margin-top:1.25rem}
+.step-buttons .btn-teal{margin-inline-start:auto;min-width:9rem}
+.upload-preview{display:block;max-width:220px;max-height:220px;width:auto;height:auto;margin-top:.6rem;border-radius:.75rem;border:1px solid #cfe3e1;object-fit:cover}
+.availability-day{border:1px solid #e2efed;border-radius:.75rem;padding:.7rem .9rem;margin-bottom:.6rem}
+.availability-slots{margin-top:.6rem;display:flex;flex-direction:column;gap:.5rem;align-items:flex-start}
+.availability-slot{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.availability-slot .form-control{width:auto}
+.payment-account{background:var(--mint);border:1px solid #cfe3e1;border-radius:.75rem;padding:1rem;margin-bottom:1rem}
+.review-list dd{word-break:break-word}
+.success-overlay{position:fixed;inset:0;background:rgba(18,50,74,.55);display:flex;align-items:center;justify-content:center;padding:1rem;z-index:1050}
+.success-modal{background:#fff;border-radius:1.25rem;max-width:520px;width:100%;padding:2rem;text-align:center;box-shadow:0 18px 48px rgba(18,50,74,.3)}
+.success-modal h2{font-size:1.35rem;font-weight:800;color:var(--teal-dark)}
+.success-icon{width:4rem;height:4rem;margin:0 auto 1rem;border-radius:50%;background:#dff5ee;color:#0b7c5c;font-size:2.2rem;font-weight:800;display:flex;align-items:center;justify-content:center}
+@media (max-width:576px){.auth-card{padding:1.25rem}.step-buttons .btn{flex:1}.availability-slot .form-control{flex:1;min-width:7rem}}
+@media (prefers-reduced-motion:reduce){.step-progress .progress-bar{transition:none}}

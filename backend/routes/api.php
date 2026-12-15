@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\AdminController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\LookupController;
+use App\Http\Controllers\Api\V1\SettingsController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
@@ -18,6 +19,7 @@ Route::prefix('v1')->group(function () {
     Route::get('/provinces', [LookupController::class, 'provinces']);
     Route::get('/cities', [LookupController::class, 'cities']);
     Route::get('/specializations', [LookupController::class, 'specializations']);
+    Route::get('/settings/payment-methods', [SettingsController::class, 'paymentMethods']);
 
     Route::prefix('auth')->group(function () {
         Route::post('/register-user', [AuthController::class, 'registerUser'])

@@ -1,0 +1,152 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\City;
+use App\Models\Doctor;
+use App\Models\RegistrationPayment;
+use App\Models\Setting;
+use App\Models\Specialization;
+use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Throwable;
+
+class DoctorRegistrationService
+{
+    /**
+     * Doctor register karo. Files pehle store hoti hain, phir DB transaction
+     * chalta hai. Beech mein koi error aye to upload hui files saaf kar di
+     * jati hain taake orphan files aur aadha record na bache.
+     *
+     * @param  array<string, mixed>  $data  validated data
+     * @param  array<string, UploadedFile|null>  $files
+     */
+    public function register(array $data, array $files): User
+    {
+        $stored = []; // [disk, path] safai ke liye
+
+        try {
+            $paths = [
+                'profile_image' => $this->storePublic($files['profile_picture'] ?? null, 'doctors/profile', $stored),
+                'clinic_image' => $this->storePublic($files['clinic_image'] ?? null, 'doctors/clinic', $stored),
+                'clinic_video' => $this->storePublic($files['clinic_video'] ?? null, 'doctors/clinic-video', $stored),
+            ];
+            // Payment screenshot private disk par, is ka public URL kabhi nahi banta.
+            $screenshotPath = $this->storePrivate($files['payment_screenshot'] ?? null, 'payment-screenshots', $stored);
+
+            return DB::transaction(function () use ($data, $paths, $screenshotPath) {
+                $user = User::create([
+                    'name' => $data['name'],
+                    'email' => $data['email'],
+                    'phone' => $data['phone'],
+                    'password' => $data['password'],
+                    'role' => 'doctor',
+                    'preferred_locale' => $data['preferred_locale'] ?? 'en',
+                    'status' => 'active',
+                ]);
+
+                $specialization = Specialization::find($data['specialization_id']);
+                $city = City::find($data['city_id']);
+
+                $searchText = collect([
+                    $data['name'],
+                    $data['name_ur'] ?? null,
+                    $data['qualifications'],
+                    $data['clinic_name'] ?? null,
+                    $specialization?->name_en,
+                    $specialization?->name_ur,
+                    $specialization?->name_roman,
+                    $city?->name_en,
+                    $city?->name_ur,
+                ])->filter()->implode(' ');
+
+                $doctor = Doctor::create([
+                    'user_id' => $user->id,
+                    'name' => $data['name'],
+                    'name_ur' => $data['name_ur'] ?? null,
+                    'specialization_id' => $data['specialization_id'],
+                    'qualifications' => $data['qualifications'],
+                    'pmdc_number' => $data['pmdc_number'] ?? null,
+                    'experience_years' => $data['experience_years'],
+                    'clinic_name' => $data['clinic_name'] ?? null,
+                    'address' => $data['address'],
+                    'city_id' => $data['city_id'],
+                    'province_id' => $data['province_id'],
+                    'fee' => $data['fee'] ?? null,
+                    'about' => $data['about'],
+                    'about_ur' => $data['about_ur'] ?? null,
+                    'consultation_in_clinic' => $data['consultation_in_clinic'] ?? true,
+                    'consultation_online' => $data['consultation_online'] ?? false,
+                    'profile_image' => $paths['profile_image'],
+                    'clinic_image' => $paths['clinic_image'],
+                    'clinic_video' => $paths['clinic_video'],
+                    'status' => 'pending',
+                    'subscription_status' => 'pending',
+                    'search_text' => $searchText,
+                ]);
+
+                $slugBase = Str::slug($data['name']) ?: 'doctor';
+                $doctor->update(['slug' => $slugBase.'-'.$doctor->id]);
+
+                foreach ($data['availability'] ?? [] as $slot) {
+                    $doctor->availabilities()->create([
+                        'day_of_week' => $slot['day_of_week'],
+                        'start_time' => $slot['start_time'],
+                        'end_time' => $slot['end_time'],
+                        'is_active' => $slot['is_active'] ?? true,
+                    ]);
+                }
+
+                // Payment record tabhi banta hai jab method ya screenshot diya
+                // gaya ho. Bina screenshot registration ho sakti hai lekin
+                // Phase 4 mein admin tab tak approve nahi karega jab tak
+                // screenshot wala pending payment record na ho.
+                if (! empty($data['payment_method']) || $screenshotPath) {
+                    RegistrationPayment::create([
+                        'doctor_id' => $doctor->id,
+                        'type' => 'first_registration',
+                        'method' => $data['payment_method'],
+                        'amount' => (int) (Setting::valueFor('subscription_fee', '1000') ?: 1000),
+                        'screenshot_path' => $screenshotPath,
+                        'status' => 'pending',
+                    ]);
+                }
+
+                return $user;
+            });
+        } catch (Throwable $e) {
+            foreach ($stored as [$disk, $path]) {
+                Storage::disk($disk)->delete($path);
+            }
+            throw $e;
+        }
+    }
+
+    /** @param  array<int, array{0: string, 1: string}>  $stored */
+    private function storePublic(?UploadedFile $file, string $folder, array &$stored): ?string
+    {
+        if (! $file) {
+            return null;
+        }
+        // store() khud random hash naam deta hai.
+        $path = $file->store($folder, 'public');
+        $stored[] = ['public', $path];
+
+        return $path;
+    }
+
+    /** @param  array<int, array{0: string, 1: string}>  $stored */
+    private function storePrivate(?UploadedFile $file, string $folder, array &$stored): ?string
+    {
+        if (! $file) {
+            return null;
+        }
+        $path = $file->store($folder, 'private');
+        $stored[] = ['private', $path];
+
+        return $path;
+    }
+}
