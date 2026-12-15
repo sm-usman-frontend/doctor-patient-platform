@@ -175,3 +175,25 @@ Stack requested: PHP Laravel REST API (document mein 11, security advisories ki 
 - Privacy Policy, Terms aur Medical Disclaimer English/Urdu pages ban gaye, wakeel se check launch se pehle baaki hai.
 - Sach ye hai ke React SPA ke SEO tags JavaScript ke baad bante hain, behtareen SEO/share preview ke liye launch par prerender ya SSR baaki hai.
 - Tests: backend 72 passed, frontend build pass. MySQL 8 aur asal SMTP test launch par baaki hain.
+
+## Phase 10 status (2026-12-15)
+- Capacitor 9 lag gaya: core, cli, android, ios, app, status-bar,
+  splash-screen, browser plugins. Android aur iOS native project
+  tayyar, webDir dist, appId placeholder com.example.doctorpatient
+  (launch se pehle badalna lazmi, store ke baad badla nahi ja sakta).
+- Asal APK/AAB/IPA nahi bani: is Linux machine par Java/Android SDK
+  nahi, iOS build ke liye Mac + Xcode + Apple Developer account
+  chahiye. Android Studio/Xcode mein khol kar build hoga.
+- Icon/splash placeholder logo se script
+  (frontend/scripts/generate-app-icons.py) se bante hain, PNG binary
+  Git mein nahi jate, clone ke baad npm run app:icons lazmi hai.
+  Gradle wrapper jar bhi Git se bahir hai.
+- Native: status bar teal, Android back button tasdeeq ke sath,
+  WhatsApp/bahir ke link system browser mein, web splash app mein
+  nahi aati. Get App banner website par, store link .env se, app
+  ke andar banner nahi dikhta.
+- Store guide docs/mobile-app-store-guide.md: signed AAB, keystore
+  hifazat, Play/App Store tayyari, data safety, account deletion,
+  aur payment policy warning ke Apple EasyPaisa/JazzCash par
+  In-App Purchase maang sakta hai, mumkin hai doctor payment sirf
+  website par rakhna pare.

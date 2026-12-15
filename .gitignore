@@ -26,3 +26,30 @@ public/hot
 .phpunit.cache/
 
 .DS_Store
+
+# Mobile app (Capacitor) - build output aur binary files git mein nahi
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+frontend/android/gradle/wrapper/gradle-wrapper.jar
+frontend/android/app/src/main/assets/public/
+frontend/android/app/src/main/assets/capacitor.config.json
+frontend/android/app/src/main/assets/capacitor.plugins.json
+frontend/android/app/build/
+frontend/android/build/
+frontend/android/.gradle/
+frontend/android/local.properties
+frontend/android/capacitor-cordova-android-plugins/
+# Icon/splash PNG scripts/generate-app-icons.py se bante hain
+frontend/android/app/src/main/res/mipmap-*/ic_launcher*.png
+frontend/android/app/src/main/res/drawable*/splash.png
+frontend/ios/App/App/public/
+frontend/ios/App/App/capacitor.config.json
+frontend/ios/App/Pods/
+frontend/ios/App/build/
+frontend/ios/DerivedData/
+frontend/ios/capacitor-cordova-ios-plugins/
+frontend/ios/App/App/Assets.xcassets/AppIcon.appiconset/*.png
+frontend/ios/App/App/Assets.xcassets/Splash.imageset/*.png
+frontend/ios/App/CapApp-SPM/symlinks/

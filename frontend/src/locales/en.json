@@ -453,5 +453,10 @@
   "deleteAccount": "Delete account",
   "deleteAccountWarning": "Deleting your account removes your login, profile and uploaded files. Patient reviews you wrote are deleted. For doctors, the public profile and payment screenshots are removed; only an anonymized payment record is retained for accounting. This cannot be undone.",
   "deleteAccountConfirm": "I understand this permanently deletes my account.",
-  "confirmDeleteAccount": "Are you sure you want to permanently delete your account?"
+  "confirmDeleteAccount": "Are you sure you want to permanently delete your account?",
+  "getAppTitle": "Get the mobile app",
+  "getAppText": "Find doctors in English, Urdu and Roman Urdu, right from your phone.",
+  "getAppComingSoon": "Our Android and iOS apps are coming soon to Google Play and the App Store.",
+  "getOnGooglePlay": "Get it on Google Play",
+  "downloadAppStore": "Download on the App Store"
 }

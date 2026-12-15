@@ -500,3 +500,56 @@ routes par proxy karein taake asal domain wala sitemap mile.
 10. Public pages ke liye prerender/SSR aur sitemap/robots proxy launch
     se pehle mukammal karein, phir Google Search Console mein sitemap
     submit karke indexing check karein.
+
+## Phase 10: Mobile app (Capacitor Android / iOS)
+
+Wohi React website Capacitor se Android aur iOS app ban jati hai.
+Native project `frontend/android` aur `frontend/ios` mein tayyar hai.
+**Asal APK/AAB/IPA yahan nahi bani:** Android build ke liye Android
+Studio (JDK + Android SDK) aur iOS build ke liye Mac + Xcode + Apple
+Developer account chahiye. Poori hidayat
+`docs/mobile-app-store-guide.md` mein hai, woh lazmi parhein.
+
+### App chalana / build karna
+
+```bash
+cd frontend
+npm install
+pip install Pillow     # icon/splash banane ke liye, sirf pehli dafa
+npm run app:icons      # icon/splash PNG banata hai (Git mein nahi hote)
+npm run cap:sync       # web build + native projects mein copy
+npm run cap:android    # Android Studio mein kholta hai
+npm run cap:ios        # Xcode mein kholta hai (sirf Mac par)
+```
+
+### Lazmi baatein
+
+- **App ID abhi placeholder hai:** `frontend/capacitor.config.json`
+  mein `com.example.doctorpatient`. Launch se pehle asal app ID
+  rakhein, ek dafa store par chala gaya to badla nahi ja sakta.
+  App naam bhi abhi placeholder hai.
+- **API address:** app build se pehle `frontend/.env` mein
+  `VITE_API_BASE_URL` asal server ke HTTPS address par rakhein,
+  app mein `localhost` nahi chalta. Backend `.env` ke
+  `CORS_ALLOWED_ORIGINS` mein app origins
+  (`http://localhost,capacitor://localhost`) bhi shamil karein.
+- **Icon/splash aur gradle wrapper** binary hain, Git mein nahi
+  hain. Clone ke baad `npm run app:icons` chalain, gradle wrapper
+  Android Studio khud theek kar leta hai.
+- **Keystore** (Android signing) kabhi Git mein na dalen, mehfooz
+  jagah backup ke sath rakhein.
+- App mein status bar teal hai, Android back button peeche le jata
+  hai aur pehle page par tasdeeq ke baad app band karta hai,
+  WhatsApp/bahir ke link system browser mein khulte hain, web wali
+  splash app mein dobara nahi aati.
+- Website par **Get App banner** hai. Store link
+  `frontend/.env` ke `VITE_GOOGLE_PLAY_URL` aur
+  `VITE_APP_STORE_URL` se aate hain, khali hon to "jald aa raha hai"
+  likha aata hai. App ke andar banner nazar nahi aata.
+- **Payment policy ki warning:** Apple digital service ki payment
+  par apna In-App Purchase maang sakta hai, EasyPaisa/JazzCash wala
+  tareeqa App Store review mein ruk sakta hai. Google Play ki policy
+  bhi check karein. Tafseel store guide mein hai.
+- Version badalna ho to `frontend/package.json`,
+  `frontend/android/app/build.gradle` (`versionName`/`versionCode`)
+  aur Xcode (Version/Build) teeno jagah badlein.

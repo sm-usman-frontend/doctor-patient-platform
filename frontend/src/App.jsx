@@ -24,6 +24,8 @@ import {
   DoctorPasswordPage, DoctorProfilePage, DoctorResubscriptionPage, DoctorReviewsPage,
 } from './pages/doctor/DoctorPages'
 import Seo from './components/Seo'
+import GetAppBanner from './components/GetAppBanner'
+import { initNative, isNativeApp } from './utils/native'
 import { MedicalDisclaimerPage, PrivacyPolicyPage, TermsPage } from './pages/legal/LegalPages'
 import './App.css'
 
@@ -158,6 +160,8 @@ function Splash() {
   const navigate = useNavigate()
   const [visible, setVisible] = useState(() => {
     if (typeof window === 'undefined') return false
+    // Native app mein apni splash hoti hai, web wali dobara na aye.
+    if (isNativeApp()) return false
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false
     return !sessionStorage.getItem('splashSeen')
   })
@@ -211,6 +215,10 @@ function PrivateSeo() {
 }
 
 export default function App() {
+  // Native app setup (status bar, back button, bahir ke link).
+  // Website par ye khamoshi se skip ho jata hai.
+  useEffect(() => { initNative() }, [])
+
   return (
     <div className="app-shell">
       <Splash />
@@ -275,6 +283,7 @@ export default function App() {
         <Route path="/admin/settings" element={<ProtectedRoute role="admin"><AdminSettingsPage /></ProtectedRoute>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      <GetAppBanner />
       <Footer />
     </div>
   )

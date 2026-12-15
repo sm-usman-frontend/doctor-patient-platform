@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2732 2732" role="img" aria-label="Doctor-Patient Platform splash">
+  <rect width="2732" height="2732" fill="#0e9aa7"/>
+  <g transform="translate(866 866) scale(15.625)">
+    <rect x="2" y="2" width="60" height="60" rx="16" fill="#0a6e78"/>
+    <path d="M26 14h12v12h12v12H38v12H26V38H14V26h12z" fill="#ffffff"/>
+    <path d="M10 50h12l4-7 6 12 4-5h18" fill="none" stroke="#f4a261" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>
