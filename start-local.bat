@@ -73,8 +73,8 @@ if not exist "frontend\.env" copy /y "frontend\.env.example" "frontend\.env" >nu
 
 rem --- Dono server alag window mein start ---
 echo [5/5] Backend aur frontend start ho rahe hain...
-start "Backend - band mat karna" cmd /k "cd /d %~dp0backend && php artisan serve --host=127.0.0.1 --port=8000"
-start "Frontend - band mat karna" cmd /k "cd /d %~dp0frontend && npm run dev -- --host 127.0.0.1 --port 5173"
+start "Backend - band mat karna" /d "%~dp0backend" cmd /k php artisan serve --host=127.0.0.1 --port=8000
+start "Frontend - band mat karna" /d "%~dp0frontend" cmd /k npm run dev -- --host 127.0.0.1 --port 5173
 
 echo Browser khulne ka intezar karo...
 timeout /t 6 /nobreak >nul
