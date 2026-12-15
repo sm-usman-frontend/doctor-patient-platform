@@ -60,7 +60,7 @@ export function AuthProvider({ children }) {
   }, [clearSession])
 
   const value = useMemo(() => ({
-    user, loading, login, registerPatient, registerDoctor, logout,
+    user, setUser, loading, login, registerPatient, registerDoctor, logout,
   }), [user, loading, login, registerPatient, registerDoctor, logout])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

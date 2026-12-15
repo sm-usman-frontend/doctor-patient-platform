@@ -10,6 +10,9 @@ import ForgotPasswordPage from './pages/ForgotPasswordPage'
 import ResetPasswordPage from './pages/ResetPasswordPage'
 import DashboardPage from './pages/DashboardPage'
 import {
+  DoctorsListingPage, PublicDoctorProfilePage, PatientDashboardPage,
+} from './pages/public/PublicPages'
+import {
   AdminCatalogPage, AdminDashboardPage, AdminDoctorDetailPage, AdminDoctorsPage,
   AdminLoginPage, AdminNotificationsPage, AdminPaymentsPage, AdminReviewsPage,
   AdminSettingsPage, AdminUsersPage,
@@ -60,6 +63,7 @@ function Header() {
       </Link>
       <nav className="topbar-nav">
         <Link to="/">{t('home')}</Link>
+        <Link to="/doctors">{t('browseDoctors')}</Link>
         {user ? (
           <>
             <Link to={dashboardPathFor(user)}>{t('dashboard')}</Link>
@@ -90,6 +94,8 @@ export default function App() {
       <Header />
       <Routes>
         <Route path="/" element={<HomePage />} />
+        <Route path="/doctors" element={<DoctorsListingPage />} />
+        <Route path="/doctors/:slug" element={<PublicDoctorProfilePage />} />
         <Route path="/patient/register" element={<RegisterPatientPage />} />
         <Route path="/patient/login" element={<LoginPage role="user" />} />
         <Route path="/doctor/register" element={<RegisterDoctorPage />} />
@@ -98,13 +104,13 @@ export default function App() {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/patient/dashboard" element={(
-          <ProtectedRoute role="user"><DashboardPage /></ProtectedRoute>
+          <ProtectedRoute role="user"><PatientDashboardPage /></ProtectedRoute>
         )} />
         <Route path="/doctor/dashboard" element={(
           <ProtectedRoute role="doctor"><DoctorDashboardPage /></ProtectedRoute>
         )} />
         <Route path="/doctor/profile" element={(
-          <ProtectedRoute role="doctor"><DoctorProfilePage /></ProtectedRoute>
+          <ProtectedRoute role="doctor"><PublicDoctorProfilePage /></ProtectedRoute>
         )} />
         <Route path="/doctor/availability" element={(
           <ProtectedRoute role="doctor"><DoctorAvailabilityPage /></ProtectedRoute>

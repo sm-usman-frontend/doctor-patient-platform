@@ -247,3 +247,46 @@ cd backend
 php artisan subscriptions:check
 php artisan schedule:list
 ```
+
+## Phase 6: Patient doctor listing, profile aur reviews
+Home page par asal featured/top-rated doctors, specialization cards aur
+city cards backend se aate hain, sirf asal counts ke sath. Doctor na hon
+to saaf khali message aata hai, koi fake doctor ya fake count nahi dikhta.
+Search box abhi simple naam/specialization/city search par listing page
+par le jata hai. Smart English/Urdu/Roman Urdu search Phase 7 mein aayegi.
+
+Patient ko sirf approved doctor nazar aata hai jis ki subscription active
+hai ya grace period chal raha hai. Pending, rejected, suspended aur
+expired/locked doctor listing aur profile dono mein kabhi nazar nahi aata.
+Doctor ka email ya payment maloomat public jawab mein kabhi nahi jati,
+profile par sirf Call/WhatsApp ke liye phone number jata hai.
+
+| Method | Endpoint | Kaam |
+|---|---|---|
+| GET | `/api/v1/home` | Featured doctors, specializations aur cities asal counts ke sath |
+| GET | `/api/v1/doctors` | Public listing, filters, sort, simple `q` search, pagination |
+| GET | `/api/v1/doctors/{slug}` | Public profile, timings, media, reviews pagination |
+| POST | `/api/v1/doctors/{slug}/reviews` | Login patient review de, dobara bhejne par purana update |
+| PUT/DELETE | `/api/v1/doctors/{slug}/reviews/{review}` | Apna review badlo/hatao |
+| GET | `/api/v1/patient/reviews` | Patient ke apne reviews |
+| PUT/DELETE | `/api/v1/patient/reviews/{review}` | Dashboard se apna review badlo/hatao |
+
+Listing filters: `specialization_id`, `city_id`, `province_id`,
+`fee_min`, `fee_max`, `min_rating`, `consultation=online|in_clinic`,
+`available_today=1` (aaj ka din Asia/Karachi se ginna jata hai).
+Sort: `rating`, `fee_asc`, `fee_desc`, `experience`, `latest`.
+
+Review rule: ek patient ek doctor ko ek hi review de sakta hai, dobara
+submit karne par purana review update ho jata hai, naya nahi banta.
+Doctor aur admin review nahi de sakte, guest ko login lazmi hai.
+Rating 1-5 stars, comment zyada se zyada 1000 characters. Har create,
+edit aur delete par doctor ki rating average/count dobara calculate
+hoti hai. Admin ka chupaya gaya review public profile par nahi dikhta
+aur patient ke edit se dobara visible nahi hota.
+
+Frontend pages: `/doctors` (cards, filters, sort, skeleton loading,
+mobile par band honay walay filters), `/doctors/{slug}` (profile, Call,
+WhatsApp, Share, timings, clinic image/video, reviews, review form) aur
+`/patient/dashboard` (apni maloomat, mere reviews edit/delete ke sath,
+password change). Tamam text English/Urdu mein hain, Urdu mein doctor ka
+Urdu naam, about aur specialization jahan maujood ho wahan dikhta hai.

@@ -1,0 +1,796 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
+import api, { extractErrors } from '../../api/client'
+import { useAuth } from '../../auth/AuthContext'
+import FormField, { FormAlert } from '../../components/FormField'
+
+const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0]
+const DAY_KEYS = ['daySunday', 'dayMonday', 'dayTuesday', 'dayWednesday', 'dayThursday', 'dayFriday', 'daySaturday']
+
+function useLoad(loader, deps = []) {
+  const [data, setData] = useState(null)
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
+  const reload = useCallback(async () => {
+    setLoading(true)
+    try {
+      setData(await loader())
+      setError('')
+    } catch (err) {
+      setError(extractErrors(err, 'Error').message)
+    } finally {
+      setLoading(false)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps)
+  useEffect(() => { reload() }, [reload])
+  return { data, error, loading, reload, setData }
+}
+
+function localizedName(item, ur) {
+  if (!item) return ''
+  return ur && item.name_ur ? item.name_ur : item.name_en
+}
+
+function doctorName(doctor, ur) {
+  return ur && doctor.name_ur ? doctor.name_ur : doctor.name
+}
+
+export function Stars({ value }) {
+  const full = Math.round(Number(value) || 0)
+  return (
+    <span className="stars" aria-label={`${value} / 5`}>
+      {[1, 2, 3, 4, 5].map((star) => (
+        <span key={star} className={star <= full ? 'star-filled' : 'star-empty'} aria-hidden="true">★</span>
+      ))}
+    </span>
+  )
+}
+
+export function DoctorCard({ doctor }) {
+  const { t, i18n } = useTranslation()
+  const ur = i18n.language === 'ur'
+  return (
+    <article className="doctor-card">
+      {doctor.profile_image_url ? (
+        <img className="doctor-card-photo" src={doctor.profile_image_url} alt={doctorName(doctor, ur)} loading="lazy" />
+      ) : (
+        <div className="doctor-card-photo doctor-card-placeholder" aria-hidden="true">🩺</div>
+      )}
+      <div className="doctor-card-body">
+        <h3>
+          {doctorName(doctor, ur)}
+          {doctor.pmdc_verified && <span className="badge pmdc-badge ms-2">✓ {t('pmdcVerified')}</span>}
+        </h3>
+        <p className="mb-1">{localizedName(doctor.specialization, ur)}</p>
+        <p className="text-muted mb-1">
+          {localizedName(doctor.city, ur)}
+          {doctor.experience_years > 0 && <> · {t('yearsExperience', { years: doctor.experience_years })}</>}
+        </p>
+        <p className="mb-1">
+          {doctor.rating_count > 0 ? (
+            <><Stars value={doctor.rating_avg} /> <strong>{Number(doctor.rating_avg).toFixed(1)}</strong>
+              {' '}({t('reviewsLabel', { count: doctor.rating_count })})</>
+          ) : t('noRatingYet')}
+        </p>
+        <p className="mb-2">
+          <strong>{doctor.fee ? t('feeRs', { fee: doctor.fee }) : t('feeNotSet')}</strong>
+          {doctor.consultation_in_clinic && <span className="badge consultation-badge ms-2">{t('inClinic')}</span>}
+          {doctor.consultation_online && <span className="badge consultation-badge ms-2">{t('online')}</span>}
+        </p>
+        <Link className="btn btn-teal btn-sm" to={`/doctors/${doctor.slug}`}>{t('viewProfile')}</Link>
+      </div>
+    </article>
+  )
+}
+
+function DoctorSkeletons() {
+  return (
+    <div className="row g-3" aria-hidden="true">
+      {[1, 2, 3, 4].map((item) => (
+        <div key={item} className="col-md-6">
+          <div className="doctor-card skeleton-card">
+            <div className="skeleton skeleton-photo" />
+            <div className="doctor-card-body">
+              <div className="skeleton skeleton-line w-75" />
+              <div className="skeleton skeleton-line w-50" />
+              <div className="skeleton skeleton-line w-25" />
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+const EMPTY_FILTERS = {
+  q: '', specialization_id: '', city_id: '', province_id: '',
+  fee_min: '', fee_max: '', min_rating: '', consultation: '',
+  available_today: false, sort: 'rating',
+}
+
+export function DoctorsListingPage() {
+  const { t, i18n } = useTranslation()
+  const ur = i18n.language === 'ur'
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [filters, setFilters] = useState(() => ({
+    ...EMPTY_FILTERS,
+    q: searchParams.get('q') || '',
+    specialization_id: searchParams.get('specialization_id') || '',
+    city_id: searchParams.get('city_id') || '',
+    province_id: searchParams.get('province_id') || '',
+  }))
+  const [applied, setApplied] = useState(filters)
+  const [page, setPage] = useState(1)
+  const [filtersOpen, setFiltersOpen] = useState(false)
+
+  const lookups = useLoad(async () => {
+    const [specializations, cities, provinces] = await Promise.all([
+      api.get('/specializations'), api.get('/cities'), api.get('/provinces'),
+    ])
+    return {
+      specializations: specializations.data.data,
+      cities: cities.data.data,
+      provinces: provinces.data.data,
+    }
+  })
+
+  const listing = useLoad(async () => {
+    const params = { page, per_page: 12, sort: applied.sort }
+    Object.entries(applied).forEach(([key, value]) => {
+      if (key === 'sort') return
+      if (key === 'available_today') {
+        if (value) params.available_today = 1
+      } else if (value !== '') {
+        params[key] = value
+      }
+    })
+    return (await api.get('/doctors', { params })).data.data
+  }, [applied, page])
+
+  const update = (field) => (event) => {
+    const value = event.target.type === 'checkbox' ? event.target.checked : event.target.value
+    setFilters((current) => ({ ...current, [field]: value }))
+  }
+
+  const apply = (event) => {
+    event.preventDefault()
+    setPage(1)
+    setApplied(filters)
+    setFiltersOpen(false)
+    const params = {}
+    Object.entries(filters).forEach(([key, value]) => {
+      if (value !== '' && value !== false) params[key] = value === true ? '1' : value
+    })
+    setSearchParams(params)
+  }
+
+  const clear = () => {
+    setFilters(EMPTY_FILTERS)
+    setApplied(EMPTY_FILTERS)
+    setPage(1)
+    setSearchParams({})
+  }
+
+  const cities = (lookups.data?.cities || []).filter(
+    (city) => !filters.province_id || String(city.province_id) === String(filters.province_id),
+  )
+  const doctors = listing.data?.data || []
+
+  return (
+    <main className="container public-page">
+      <h1>{t('findDoctor')}</h1>
+      <p className="text-muted">{t('browseDoctorsText')}</p>
+      <button type="button" className="btn btn-outline-teal filters-toggle"
+        aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)}>
+        {t('filters')}
+      </button>
+      <div className="row g-4">
+        <aside className={`col-lg-3 filters-panel ${filtersOpen ? 'open' : ''}`}>
+          <form className="admin-card" onSubmit={apply}>
+            <h2 className="admin-title">{t('filters')}</h2>
+            <FormField id="filter-q" label={t('search')}>
+              <input id="filter-q" type="search" className="form-control" value={filters.q}
+                onChange={update('q')} placeholder={t('searchDoctorsPlaceholder')} />
+            </FormField>
+            <FormField id="filter-specialization" label={t('specialization')}>
+              <select id="filter-specialization" className="form-select" value={filters.specialization_id}
+                onChange={update('specialization_id')}>
+                <option value="">{t('allSpecializations')}</option>
+                {(lookups.data?.specializations || []).map((item) => (
+                  <option key={item.id} value={item.id}>{localizedName(item, ur)}</option>
+                ))}
+              </select>
+            </FormField>
+            <FormField id="filter-province" label={t('province')}>
+              <select id="filter-province" className="form-select" value={filters.province_id}
+                onChange={update('province_id')}>
+                <option value="">{t('allProvinces')}</option>
+                {(lookups.data?.provinces || []).map((item) => (
+                  <option key={item.id} value={item.id}>{localizedName(item, ur)}</option>
+                ))}
+              </select>
+            </FormField>
+            <FormField id="filter-city" label={t('city')}>
+              <select id="filter-city" className="form-select" value={filters.city_id}
+                onChange={update('city_id')}>
+                <option value="">{t('allCities')}</option>
+                {cities.map((item) => (
+                  <option key={item.id} value={item.id}>{localizedName(item, ur)}</option>
+                ))}
+              </select>
+            </FormField>
+            <div className="row g-2">
+              <div className="col-6">
+                <FormField id="filter-fee-min" label={t('feeMin')}>
+                  <input id="filter-fee-min" type="number" min="0" className="form-control"
+                    value={filters.fee_min} onChange={update('fee_min')} />
+                </FormField>
+              </div>
+              <div className="col-6">
+                <FormField id="filter-fee-max" label={t('feeMax')}>
+                  <input id="filter-fee-max" type="number" min="0" className="form-control"
+                    value={filters.fee_max} onChange={update('fee_max')} />
+                </FormField>
+              </div>
+            </div>
+            <FormField id="filter-rating" label={t('minRating')}>
+              <select id="filter-rating" className="form-select" value={filters.min_rating}
+                onChange={update('min_rating')}>
+                <option value="">{t('anyRating')}</option>
+                {[3, 3.5, 4, 4.5].map((rating) => (
+                  <option key={rating} value={rating}>{rating} ★ +</option>
+                ))}
+              </select>
+            </FormField>
+            <FormField id="filter-consultation" label={t('consultationType')}>
+              <select id="filter-consultation" className="form-select" value={filters.consultation}
+                onChange={update('consultation')}>
+                <option value="">{t('anyConsultation')}</option>
+                <option value="in_clinic">{t('inClinic')}</option>
+                <option value="online">{t('online')}</option>
+              </select>
+            </FormField>
+            <div className="form-check mb-3">
+              <input id="filter-available" type="checkbox" className="form-check-input"
+                checked={filters.available_today} onChange={update('available_today')} />
+              <label className="form-check-label" htmlFor="filter-available">{t('availableToday')}</label>
+            </div>
+            <FormField id="filter-sort" label={t('sortBy')}>
+              <select id="filter-sort" className="form-select" value={filters.sort} onChange={update('sort')}>
+                <option value="rating">{t('sortRating')}</option>
+                <option value="fee_asc">{t('sortFeeAsc')}</option>
+                <option value="fee_desc">{t('sortFeeDesc')}</option>
+                <option value="experience">{t('sortExperience')}</option>
+                <option value="latest">{t('sortLatest')}</option>
+              </select>
+            </FormField>
+            <div className="d-flex gap-2 flex-wrap">
+              <button type="submit" className="btn btn-teal">{t('applyFilters')}</button>
+              <button type="button" className="btn btn-outline-teal" onClick={clear}>{t('clearFilters')}</button>
+            </div>
+          </form>
+        </aside>
+        <section className="col-lg-9">
+          <FormAlert message={listing.error || lookups.error} />
+          {listing.loading ? <DoctorSkeletons /> : doctors.length === 0 ? (
+            <div className="admin-card text-center">
+              <p className="mb-0">{t('noDoctorsFound')}</p>
+            </div>
+          ) : (
+            <>
+              <p className="text-muted">{t('resultsCount', { count: listing.data.total })}</p>
+              <div className="row g-3">
+                {doctors.map((doctor) => (
+                  <div key={doctor.id} className="col-md-6"><DoctorCard doctor={doctor} /></div>
+                ))}
+              </div>
+              {listing.data.last_page > 1 && (
+                <div className="d-flex align-items-center gap-3 mt-4">
+                  <button type="button" className="btn btn-outline-teal" disabled={page <= 1}
+                    onClick={() => setPage((current) => current - 1)}>{t('previous')}</button>
+                  <span>{t('pageOf', { page: listing.data.current_page, last: listing.data.last_page })}</span>
+                  <button type="button" className="btn btn-outline-teal" disabled={page >= listing.data.last_page}
+                    onClick={() => setPage((current) => current + 1)}>{t('nextPage')}</button>
+                </div>
+              )}
+            </>
+          )}
+        </section>
+      </div>
+    </main>
+  )
+}
+
+function internationalPhone(phone) {
+  const digits = String(phone || '').replace(/\D/g, '')
+  if (digits.startsWith('92')) return digits
+  if (digits.startsWith('0')) return `92${digits.slice(1)}`
+  return digits
+}
+
+function formatDate(value, language) {
+  if (!value) return ''
+  return new Date(value).toLocaleDateString(language === 'ur' ? 'ur-PK' : 'en-GB', {
+    day: 'numeric', month: 'short', year: 'numeric',
+  })
+}
+
+function ReviewForm({ doctor, onSaved }) {
+  const { t } = useTranslation()
+  const { user } = useAuth()
+  const mine = doctor.my_review
+  const [rating, setRating] = useState(mine?.rating || 0)
+  const [comment, setComment] = useState(mine?.comment || '')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const [notice, setNotice] = useState('')
+
+  if (!user) {
+    return (
+      <div className="admin-card">
+        <h2 className="admin-title">{t('writeReview')}</h2>
+        <p>{t('loginToReview')}</p>
+        <Link className="btn btn-teal" to="/patient/login">{t('loginAsPatient')}</Link>
+      </div>
+    )
+  }
+  if (user.role !== 'user') {
+    return (
+      <div className="admin-card">
+        <h2 className="admin-title">{t('writeReview')}</h2>
+        <p className="mb-0">{t('onlyPatientsReview')}</p>
+      </div>
+    )
+  }
+
+  const submit = async (event) => {
+    event.preventDefault()
+    if (!rating) {
+      setMessage(t('selectRating'))
+      return
+    }
+    setBusy(true); setMessage(''); setNotice('')
+    try {
+      // Dobara submit par backend purana review update karta hai.
+      await api.post(`/doctors/${doctor.slug}/reviews`, { rating, comment: comment || null })
+      setNotice(t('reviewSaved'))
+      onSaved()
+    } catch (err) {
+      setMessage(extractErrors(err, t('genericError')).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const remove = async () => {
+    if (!mine || !window.confirm(t('confirmDeleteReview'))) return
+    setBusy(true); setMessage(''); setNotice('')
+    try {
+      await api.delete(`/doctors/${doctor.slug}/reviews/${mine.id}`)
+      setRating(0); setComment('')
+      setNotice(t('reviewDeleted'))
+      onSaved()
+    } catch (err) {
+      setMessage(extractErrors(err, t('genericError')).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="admin-card">
+      <h2 className="admin-title">{mine ? t('yourReview') : t('writeReview')}</h2>
+      <FormAlert message={message} />
+      {notice && <div className="alert alert-success" role="status">{notice}</div>}
+      {mine?.is_hidden && <div className="alert alert-warning" role="status">{t('reviewHiddenNotice')}</div>}
+      <form onSubmit={submit} noValidate>
+        <div className="mb-3">
+          <span className="form-label d-block">{t('selectRating')}</span>
+          <div className="star-picker" role="radiogroup" aria-label={t('selectRating')}>
+            {[1, 2, 3, 4, 5].map((star) => (
+              <button key={star} type="button" role="radio" aria-checked={rating === star}
+                aria-label={`${star} / 5`} className={star <= rating ? 'star-filled' : 'star-empty'}
+                onClick={() => setRating(star)}>★</button>
+            ))}
+          </div>
+        </div>
+        <FormField id="review-comment" label={t('reviewComment')}>
+          <textarea id="review-comment" className="form-control" rows="3" maxLength="1000"
+            value={comment} onChange={(event) => setComment(event.target.value)} />
+        </FormField>
+        <div className="d-flex gap-2 flex-wrap">
+          <button type="submit" className="btn btn-teal" disabled={busy}>
+            {busy ? t('pleaseWait') : mine ? t('updateReview') : t('submitReview')}
+          </button>
+          {mine && (
+            <button type="button" className="btn btn-outline-danger" disabled={busy} onClick={remove}>
+              {t('deleteReview')}
+            </button>
+          )}
+        </div>
+      </form>
+    </div>
+  )
+}
+
+export function PublicDoctorProfilePage() {
+  const { t, i18n } = useTranslation()
+  const ur = i18n.language === 'ur'
+  const { slug } = useParams()
+  const [reviewsPage, setReviewsPage] = useState(1)
+  const [shareNotice, setShareNotice] = useState('')
+  const profile = useLoad(
+    async () => (await api.get(`/doctors/${slug}`, { params: { page: reviewsPage } })).data.data,
+    [slug, reviewsPage],
+  )
+  const doctor = profile.data
+
+  if (profile.loading && !doctor) {
+    return <main className="container public-page"><p role="status">{t('loading')}</p></main>
+  }
+  if (!doctor) {
+    return (
+      <main className="container public-page">
+        <div className="admin-card text-center">
+          <p>{t('doctorNotFound')}</p>
+          <Link className="btn btn-teal" to="/doctors">{t('backToListing')}</Link>
+        </div>
+      </main>
+    )
+  }
+
+  const intl = internationalPhone(doctor.phone)
+  const about = ur && doctor.about_ur ? doctor.about_ur : doctor.about
+  const reviews = doctor.reviews?.data || []
+
+  const share = async () => {
+    const url = window.location.href
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: doctorName(doctor, ur), url })
+      } else {
+        await navigator.clipboard.writeText(url)
+        setShareNotice(t('linkCopied'))
+      }
+    } catch {
+      // User ne share band kar diya, koi error dikhane ki zaroorat nahi.
+    }
+  }
+
+  return (
+    <main className="container public-page">
+      <Link to="/doctors">← {t('backToListing')}</Link>
+      <section className="admin-card doctor-profile-header mt-3">
+        {doctor.profile_image_url ? (
+          <img className="doctor-profile-photo" src={doctor.profile_image_url}
+            alt={doctorName(doctor, ur)} />
+        ) : (
+          <div className="doctor-profile-photo doctor-card-placeholder" aria-hidden="true">🩺</div>
+        )}
+        <div>
+          <h1>
+            {doctorName(doctor, ur)}
+            {doctor.pmdc_verified && <span className="badge pmdc-badge ms-2">✓ {t('pmdcVerified')}</span>}
+          </h1>
+          <p className="mb-1 fs-5">{localizedName(doctor.specialization, ur)}</p>
+          <p className="text-muted mb-1">
+            {localizedName(doctor.city, ur)}
+            {doctor.province && <>, {localizedName(doctor.province, ur)}</>}
+          </p>
+          <p className="mb-1">
+            {doctor.rating_count > 0 ? (
+              <><Stars value={doctor.rating_avg} /> <strong>{Number(doctor.rating_avg).toFixed(1)}</strong>
+                {' '}({t('reviewsLabel', { count: doctor.rating_count })})</>
+            ) : t('noRatingYet')}
+          </p>
+          <p className="mb-2">
+            <strong>{doctor.fee ? t('feeRs', { fee: doctor.fee }) : t('feeNotSet')}</strong>
+            {doctor.consultation_in_clinic && <span className="badge consultation-badge ms-2">{t('inClinic')}</span>}
+            {doctor.consultation_online && <span className="badge consultation-badge ms-2">{t('online')}</span>}
+          </p>
+          <div className="d-flex flex-wrap gap-2">
+            {doctor.phone && <a className="btn btn-teal" href={`tel:+${intl}`}>{t('callDoctor')}: {doctor.phone}</a>}
+            {doctor.phone && (
+              <a className="btn btn-outline-teal" href={`https://wa.me/${intl}`} target="_blank" rel="noreferrer">
+                {t('whatsappDoctor')}
+              </a>
+            )}
+            <button type="button" className="btn btn-outline-teal" onClick={share}>{t('shareProfile')}</button>
+          </div>
+          {shareNotice && <p className="notice" role="status">{shareNotice}</p>}
+        </div>
+      </section>
+
+      {(doctor.qualifications || doctor.pmdc_number || doctor.experience_years > 0) && (
+        <section className="admin-card">
+          <dl className="row mb-0">
+            {doctor.qualifications && (<>
+              <dt className="col-sm-4">{t('qualificationsLabel')}</dt>
+              <dd className="col-sm-8">{doctor.qualifications}</dd>
+            </>)}
+            {doctor.pmdc_number && (<>
+              <dt className="col-sm-4">{t('pmdcNumberLabel')}</dt>
+              <dd className="col-sm-8">{doctor.pmdc_number}</dd>
+            </>)}
+            {doctor.experience_years > 0 && (<>
+              <dt className="col-sm-4">{t('experienceLabel')}</dt>
+              <dd className="col-sm-8">{t('yearsExperience', { years: doctor.experience_years })}</dd>
+            </>)}
+          </dl>
+        </section>
+      )}
+
+      {about && (
+        <section className="admin-card">
+          <h2 className="admin-title">{t('aboutSection')}</h2>
+          <p className="mb-0">{about}</p>
+        </section>
+      )}
+
+      {(doctor.clinic_name || doctor.address) && (
+        <section className="admin-card">
+          <h2 className="admin-title">{t('clinicSection')}</h2>
+          {doctor.clinic_name && <p className="mb-1"><strong>{doctor.clinic_name}</strong></p>}
+          {doctor.address && <p className="mb-0">{t('addressLabel')}: {doctor.address}</p>}
+        </section>
+      )}
+
+      {doctor.availabilities?.length > 0 && (
+        <section className="admin-card">
+          <h2 className="admin-title">{t('timingsSection')}</h2>
+          <dl className="row mb-0">
+            {DAY_ORDER.map((day) => {
+              const slots = doctor.availabilities.filter((slot) => slot.day_of_week === day)
+              return (
+                <div key={day} className="row">
+                  <dt className="col-sm-4">{t(DAY_KEYS[day])}</dt>
+                  <dd className="col-sm-8">
+                    {slots.length === 0 ? t('closedDay')
+                      : slots.map((slot) => `${slot.start_time} – ${slot.end_time}`).join(', ')}
+                  </dd>
+                </div>
+              )
+            })}
+          </dl>
+        </section>
+      )}
+
+      {(doctor.clinic_image_url || doctor.clinic_video_url) && (
+        <section className="admin-card">
+          <h2 className="admin-title">{t('clinicMediaSection')}</h2>
+          {doctor.clinic_image_url && (
+            <img className="clinic-media" src={doctor.clinic_image_url} alt={doctor.clinic_name || t('clinicSection')} loading="lazy" />
+          )}
+          {doctor.clinic_video_url && (
+            <video className="clinic-media" src={doctor.clinic_video_url} controls preload="metadata" />
+          )}
+        </section>
+      )}
+
+      <section className="admin-card">
+        <h2 className="admin-title">{t('patientReviews')}</h2>
+        {reviews.length === 0 ? <p className="mb-0">{t('noPatientReviews')}</p> : reviews.map((review) => (
+          <article key={review.id} className="review-item">
+            <p className="mb-1">
+              <strong>{review.patient_name}</strong>{' '}
+              <Stars value={review.rating} />{' '}
+              <small className="text-muted">{formatDate(review.created_at, i18n.language)}</small>
+            </p>
+            {review.comment && <p className="mb-0">{review.comment}</p>}
+          </article>
+        ))}
+        {doctor.reviews?.last_page > 1 && (
+          <div className="d-flex align-items-center gap-3 mt-3">
+            <button type="button" className="btn btn-outline-teal" disabled={reviewsPage <= 1}
+              onClick={() => setReviewsPage((page) => page - 1)}>{t('previous')}</button>
+            <span>{t('pageOf', { page: doctor.reviews.current_page, last: doctor.reviews.last_page })}</span>
+            <button type="button" className="btn btn-outline-teal" disabled={reviewsPage >= doctor.reviews.last_page}
+              onClick={() => setReviewsPage((page) => page + 1)}>{t('nextPage')}</button>
+          </div>
+        )}
+      </section>
+
+      <ReviewForm key={doctor.my_review?.id || 'new'} doctor={doctor} onSaved={profile.reload} />
+    </main>
+  )
+}
+
+function PatientReviewEditor({ review, onChanged }) {
+  const { t, i18n } = useTranslation()
+  const ur = i18n.language === 'ur'
+  const [editing, setEditing] = useState(false)
+  const [rating, setRating] = useState(review.rating)
+  const [comment, setComment] = useState(review.comment || '')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const doctorNameText = ur && review.doctor?.name_ur ? review.doctor.name_ur : review.doctor?.name
+
+  const save = async () => {
+    setBusy(true); setMessage('')
+    try {
+      await api.put(`/patient/reviews/${review.id}`, { rating, comment: comment || null })
+      setEditing(false)
+      onChanged()
+    } catch (err) {
+      setMessage(extractErrors(err, t('genericError')).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const remove = async () => {
+    if (!window.confirm(t('confirmDeleteReview'))) return
+    setBusy(true); setMessage('')
+    try {
+      await api.delete(`/patient/reviews/${review.id}`)
+      onChanged()
+    } catch (err) {
+      setMessage(extractErrors(err, t('genericError')).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <article className="review-item">
+      <FormAlert message={message} />
+      <p className="mb-1">
+        {review.doctor?.slug ? (
+          <Link to={`/doctors/${review.doctor.slug}`}><strong>{doctorNameText}</strong></Link>
+        ) : <strong>{doctorNameText}</strong>}
+        {' '}<Stars value={review.rating} />{' '}
+        <small className="text-muted">{formatDate(review.created_at, i18n.language)}</small>
+      </p>
+      {review.is_hidden && <div className="alert alert-warning" role="status">{t('reviewHiddenNotice')}</div>}
+      {editing ? (
+        <>
+          <div className="star-picker mb-2" role="radiogroup" aria-label={t('selectRating')}>
+            {[1, 2, 3, 4, 5].map((star) => (
+              <button key={star} type="button" role="radio" aria-checked={rating === star}
+                aria-label={`${star} / 5`} className={star <= rating ? 'star-filled' : 'star-empty'}
+                onClick={() => setRating(star)}>★</button>
+            ))}
+          </div>
+          <FormField id={`patient-review-${review.id}`} label={t('reviewComment')}>
+            <textarea id={`patient-review-${review.id}`} className="form-control" rows="3" maxLength="1000"
+              value={comment} onChange={(event) => setComment(event.target.value)} />
+          </FormField>
+          <div className="d-flex gap-2 flex-wrap">
+            <button type="button" className="btn btn-teal btn-sm" disabled={busy} onClick={save}>
+              {busy ? t('pleaseWait') : t('updateReview')}
+            </button>
+            <button type="button" className="btn btn-outline-teal btn-sm" disabled={busy}
+              onClick={() => setEditing(false)}>{t('back')}</button>
+          </div>
+        </>
+      ) : (
+        <>
+          {review.comment && <p className="mb-2">{review.comment}</p>}
+          <div className="d-flex gap-2 flex-wrap">
+            <button type="button" className="btn btn-outline-teal btn-sm" onClick={() => setEditing(true)}>
+              {t('editReview')}
+            </button>
+            <button type="button" className="btn btn-outline-danger btn-sm" disabled={busy} onClick={remove}>
+              {t('deleteReview')}
+            </button>
+          </div>
+        </>
+      )}
+    </article>
+  )
+}
+
+export function PatientDashboardPage() {
+  const { t } = useTranslation()
+  const { user, setUser } = useAuth()
+  const reviews = useLoad(async () => (await api.get('/patient/reviews')).data.data)
+  const [info, setInfo] = useState({ name: user?.name || '', phone: user?.phone || '' })
+  const [passwordForm, setPasswordForm] = useState({ current_password: '', password: '', password_confirmation: '' })
+  const [infoMessage, setInfoMessage] = useState('')
+  const [infoNotice, setInfoNotice] = useState('')
+  const [passwordMessage, setPasswordMessage] = useState('')
+  const [passwordNotice, setPasswordNotice] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  if (!user) return null
+
+  const saveInfo = async (event) => {
+    event.preventDefault()
+    setBusy(true); setInfoMessage(''); setInfoNotice('')
+    try {
+      const response = await api.put('/me', { name: info.name, phone: info.phone || null })
+      setUser(response.data.data)
+      setInfoNotice(t('informationSaved'))
+    } catch (err) {
+      setInfoMessage(extractErrors(err, t('genericError')).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const savePassword = async (event) => {
+    event.preventDefault()
+    setBusy(true); setPasswordMessage(''); setPasswordNotice('')
+    try {
+      await api.post('/auth/change-password', passwordForm)
+      setPasswordForm({ current_password: '', password: '', password_confirmation: '' })
+      setPasswordNotice(t('passwordChanged'))
+    } catch (err) {
+      setPasswordMessage(extractErrors(err, t('genericError')).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const updatePassword = (field) => (event) => setPasswordForm(
+    (current) => ({ ...current, [field]: event.target.value }),
+  )
+
+  return (
+    <main className="container public-page">
+      <h1>{t('patientDashboard')}</h1>
+      <p className="fs-5">{t('welcome')}, {user.name}</p>
+      <p><Link className="btn btn-teal" to="/doctors">{t('browseDoctors')}</Link></p>
+
+      <section className="admin-card">
+        <h2 className="admin-title">{t('myInformation')}</h2>
+        <FormAlert message={infoMessage} />
+        {infoNotice && <div className="alert alert-success" role="status">{infoNotice}</div>}
+        <form onSubmit={saveInfo} noValidate>
+          <FormField id="patient-name" label={t('name')}>
+            <input id="patient-name" className="form-control" value={info.name} required
+              onChange={(event) => setInfo({ ...info, name: event.target.value })} />
+          </FormField>
+          <FormField id="patient-email" label={t('accountEmail')}>
+            <input id="patient-email" className="form-control" value={user.email} disabled />
+          </FormField>
+          <FormField id="patient-phone" label={t('phoneOptional')}>
+            <input id="patient-phone" className="form-control" value={info.phone}
+              onChange={(event) => setInfo({ ...info, phone: event.target.value })} />
+          </FormField>
+          <button type="submit" className="btn btn-teal" disabled={busy}>
+            {busy ? t('pleaseWait') : t('saveInformation')}
+          </button>
+        </form>
+      </section>
+
+      <section className="admin-card">
+        <h2 className="admin-title">{t('myReviews')}</h2>
+        <FormAlert message={reviews.error} />
+        {reviews.loading ? <p role="status">{t('loading')}</p>
+          : !reviews.data?.data?.length ? <p className="mb-0">{t('noReviews')}</p>
+            : reviews.data.data.map((review) => (
+              <PatientReviewEditor key={review.id} review={review} onChanged={reviews.reload} />
+            ))}
+      </section>
+
+      <section className="admin-card">
+        <h2 className="admin-title">{t('changePassword')}</h2>
+        <FormAlert message={passwordMessage} />
+        {passwordNotice && <div className="alert alert-success" role="status">{passwordNotice}</div>}
+        <form onSubmit={savePassword} noValidate>
+          <FormField id="patient-current-password" label={t('currentPassword')}>
+            <input id="patient-current-password" type="password" className="form-control"
+              autoComplete="current-password" value={passwordForm.current_password}
+              onChange={updatePassword('current_password')} required />
+          </FormField>
+          <FormField id="patient-new-password" label={t('newPassword')}>
+            <input id="patient-new-password" type="password" className="form-control"
+              autoComplete="new-password" value={passwordForm.password}
+              onChange={updatePassword('password')} required />
+          </FormField>
+          <FormField id="patient-confirm-password" label={t('passwordConfirmation')}>
+            <input id="patient-confirm-password" type="password" className="form-control"
+              autoComplete="new-password" value={passwordForm.password_confirmation}
+              onChange={updatePassword('password_confirmation')} required />
+          </FormField>
+          <button type="submit" className="btn btn-teal" disabled={busy}>
+            {busy ? t('pleaseWait') : t('changePassword')}
+          </button>
+        </form>
+      </section>
+    </main>
+  )
+}

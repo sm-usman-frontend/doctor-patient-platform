@@ -6,6 +6,8 @@ use App\Http\Controllers\Api\V1\AdminSettingsController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\DoctorController;
 use App\Http\Controllers\Api\V1\LookupController;
+use App\Http\Controllers\Api\V1\PublicDoctorController;
+use App\Http\Controllers\Api\V1\ReviewController;
 use App\Http\Controllers\Api\V1\SettingsController;
 use Illuminate\Support\Facades\Route;
 
@@ -23,6 +25,12 @@ Route::prefix('v1')->group(function () {
     Route::get('/cities', [LookupController::class, 'cities']);
     Route::get('/specializations', [LookupController::class, 'specializations']);
     Route::get('/settings/payment-methods', [SettingsController::class, 'paymentMethods']);
+
+    // Patient public hissa: sirf approved active/grace doctors.
+    // Search abhi simple hai, smart Roman Urdu search Phase 7 mein aayegi.
+    Route::get('/home', [PublicDoctorController::class, 'home']);
+    Route::get('/doctors', [PublicDoctorController::class, 'index']);
+    Route::get('/doctors/{slug}', [PublicDoctorController::class, 'show']);
 
     Route::prefix('auth')->group(function () {
         Route::post('/register-user', [AuthController::class, 'registerUser'])
@@ -44,6 +52,19 @@ Route::prefix('v1')->group(function () {
         Route::put('/me', [AuthController::class, 'updateMe']);
         // Phase 1 wala purana route bhi wohi jawab dega.
         Route::get('/user', [AuthController::class, 'me']);
+
+        // Patient reviews: sirf role:user, doctor/admin ko 403 milega.
+        Route::post('/doctors/{slug}/reviews', [ReviewController::class, 'store'])
+            ->middleware('throttle:20,1');
+        Route::put('/doctors/{slug}/reviews/{review}', [ReviewController::class, 'update'])
+            ->middleware('throttle:20,1');
+        Route::delete('/doctors/{slug}/reviews/{review}', [ReviewController::class, 'destroy'])
+            ->middleware('throttle:20,1');
+        Route::get('/patient/reviews', [ReviewController::class, 'patientReviews']);
+        Route::put('/patient/reviews/{review}', [ReviewController::class, 'updatePatientReview'])
+            ->middleware('throttle:20,1');
+        Route::delete('/patient/reviews/{review}', [ReviewController::class, 'destroyPatientReview'])
+            ->middleware('throttle:20,1');
 
         // Doctor dashboard: sirf role:doctor, doctor sirf apna data.
         Route::prefix('doctor')->middleware('role:doctor')->group(function () {

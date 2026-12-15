@@ -109,3 +109,23 @@ Stack requested: PHP Laravel REST API (document mein 11, security advisories ki 
   kar sakta, resubscription aur messages kar sakta hai.
 - Tests: backend 44 passed, frontend build pass, migrate:fresh --seed
   SQLite pass. Asal SMTP aur MySQL 8 test launch par.
+
+## Phase 6 status (2026-12-15)
+- Patient public listing mukammal: sirf approved active/grace doctors,
+  pending/rejected/suspended/expired kabhi nazar nahi aate, dates bhi
+  check hoti hain taake scheduler se pehle bhi expired na dikhe.
+- Filters specialization/city/province/fee/rating/consultation/
+  available_today (Asia/Karachi), sort rating/fee/experience/latest,
+  simple q search naam/specialization/city par. Smart Roman Urdu
+  search Phase 7 mein aayegi.
+- Home par asal featured doctors aur specialization/city counts,
+  doctor na hon to khali message, fake data nahi.
+- Doctor profile slug URL par: Call/WhatsApp/Share, about, clinic,
+  timings, clinic image/video, reviews, sections sirf data honay par.
+- Reviews: sirf login patient, 1-5 stars, ek patient ek doctor ek
+  review, dobara submit par purana update, edit/delete par rating
+  recalculate, doctor/admin/guest review nahi de sakte, chupaya
+  review public nahi dikhta aur edit se visible nahi hota.
+- Patient dashboard: apni maloomat, mere reviews, password change.
+- Tests: backend 51 passed, frontend build pass, lint 0 errors,
+  migrate:fresh --seed SQLite pass. Asal SMTP aur MySQL 8 test launch par.

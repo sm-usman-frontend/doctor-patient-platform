@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -75,6 +76,31 @@ class Doctor extends Model
     public function messages(): HasMany
     {
         return $this->hasMany(DoctorMessage::class);
+    }
+
+    /**
+     * Patients ko sirf approved doctor nazar aaye jis ki subscription
+     * active hai ya grace period chal raha hai. Dates bhi check hoti hain
+     * taake scheduler chalne se pehle bhi expired doctor nazar na aaye.
+     * Pending, rejected, suspended aur expired/locked kabhi public nahi.
+     */
+    public function scopePubliclyVisible(Builder $query): Builder
+    {
+        $now = now();
+
+        return $query
+            ->where($query->qualifyColumn('status'), 'approved')
+            ->whereIn($query->qualifyColumn('subscription_status'), ['active', 'expiring_soon', 'grace_period', 'pending_renewal'])
+            ->whereNotNull($query->qualifyColumn('subscription_ends_at'))
+            ->where(function (Builder $q) use ($now) {
+                $q->where($q->qualifyColumn('subscription_ends_at'), '>', $now)
+                    ->orWhere($q->qualifyColumn('grace_ends_at'), '>', $now);
+            });
+    }
+
+    public function isPubliclyVisible(): bool
+    {
+        return static::query()->publiclyVisible()->whereKey($this->getKey())->exists();
     }
 
     /** Subscription lock: grace khatam honay ke baad dashboard band. */
