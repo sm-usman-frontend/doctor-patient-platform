@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Api\V1\Concerns\ApiResponses;
 use App\Http\Controllers\Controller;
-use App\Models\Appointment;
 use App\Models\City;
 use App\Models\Doctor;
 use App\Models\SearchLog;
@@ -320,7 +319,8 @@ class PublicDoctorController extends Controller
             ->paginate($data['reviews_per_page'] ?? 10);
         $reviews->getCollection()->transform(fn ($review) => $this->reviewData($review));
 
-        // Login patient ka apna review, taake frontend edit/delete dikha sakay.
+        // Login patient ka apna review, taake frontend form ki jagah
+        // us ki di hui rating aur ek-dafa wala message dikha sakay.
         $myReview = null;
         $viewer = $request->user('sanctum');
         if ($viewer && $viewer->role === 'user') {
@@ -328,17 +328,14 @@ class PublicDoctorController extends Controller
             $myReview = $own ? $this->reviewData($own) : null;
         }
 
-        // Verified review: login patient tabhi naya review likh sakta
-        // hai jab accepted/completed appointment ho, ya purana review
-        // pehle se maujood ho (woh update ho sakta hai).
-        $canReview = false;
-        if ($viewer && $viewer->role === 'user') {
-            $canReview = $myReview !== null || Appointment::query()
-                ->where('doctor_id', $doctor->id)
-                ->where('patient_id', $viewer->id)
-                ->whereIn('status', ['accepted', 'completed'])
-                ->exists();
-        }
+        // Har active login patient rating de sakta hai, appointment
+        // lazmi nahi. Jis ne pehle rating de di hai woh dobara nahi
+        // de sakta, is liye can_review sirf tab true hai jab my_review
+        // maujood na ho.
+        $canReview = $viewer
+            && $viewer->role === 'user'
+            && $viewer->status === 'active'
+            && $myReview === null;
 
         $distanceKm = null;
         $distanceBasis = null;

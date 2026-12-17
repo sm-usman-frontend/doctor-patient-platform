@@ -18,7 +18,8 @@ use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 /**
- * Phase A: appointment requests, verified reviews, live availability,
+ * Phase A: appointment requests, one-time public reviews with
+ * verified badge, live availability,
  * Near Me faasla tartib, notifications aur support settings.
  */
 class PhaseANearMeTest extends TestCase
@@ -325,45 +326,65 @@ class PhaseANearMeTest extends TestCase
         $this->assertSame(2, Appointment::count());
     }
 
-    public function test_verified_review_rule_and_old_review_update(): void
+    public function test_public_review_once_and_verified_badge_only_after_confirmed_appointment(): void
     {
         $doctor = $this->makeDoctor(['slug' => 'verified-doctor']);
         $patient = $this->makePatient();
+        $pendingPatient = $this->makePatient('pending@example.com');
         $oldPatient = $this->makePatient('old@example.com');
+        $urduPatient = $this->makePatient('urdu@example.com', ['preferred_locale' => 'ur']);
 
-        // Bina appointment naya review 403, saaf message ke sath.
-        Sanctum::actingAs($patient);
-        $this->postJson('/api/v1/doctors/verified-doctor/reviews', ['rating' => 5])
-            ->assertForbidden()
-            ->assertJsonPath('message', 'Please confirm an appointment with this doctor before writing a review.');
-        $this->getJson('/api/v1/doctors/verified-doctor')->assertOk()
-            ->assertJsonPath('data.can_review', false);
-
-        // Sirf pending appointment par bhi review nahi.
-        $id = $this->requestAppointment($doctor, $patient);
-        Sanctum::actingAs($patient);
-        $this->postJson('/api/v1/doctors/verified-doctor/reviews', ['rating' => 5])->assertForbidden();
-
-        // Doctor accept kare to can_review true aur review verified banta hai.
-        Sanctum::actingAs($doctor->user);
-        $this->postJson('/api/v1/doctor/appointments/'.$id.'/accept')->assertOk();
+        // Baghair appointment registered patient rating de sakta hai,
+        // lekin Verified Patient badge nahi milta.
         Sanctum::actingAs($patient);
         $this->getJson('/api/v1/doctors/verified-doctor')->assertOk()
             ->assertJsonPath('data.can_review', true);
         $this->postJson('/api/v1/doctors/verified-doctor/reviews', [
+            'rating' => 4, 'comment' => 'Baghair appointment review.',
+        ])->assertCreated()->assertJsonPath('data.is_verified', false);
+        $this->getJson('/api/v1/doctors/verified-doctor')->assertOk()
+            ->assertJsonPath('data.can_review', false)
+            ->assertJsonPath('data.my_review.is_verified', false)
+            ->assertJsonPath('data.reviews.data.0.is_verified', false);
+
+        // Sirf pending appointment par bhi badge nahi milta.
+        $this->requestAppointment($doctor, $pendingPatient);
+        Sanctum::actingAs($pendingPatient);
+        $this->postJson('/api/v1/doctors/verified-doctor/reviews', ['rating' => 3])
+            ->assertCreated()->assertJsonPath('data.is_verified', false);
+
+        // Accepted appointment walay patient ko verified badge milta hai.
+        $acceptedPatient = $this->makePatient('accepted@example.com');
+        $id = $this->requestAppointment($doctor, $acceptedPatient);
+        Sanctum::actingAs($doctor->user);
+        $this->postJson('/api/v1/doctor/appointments/'.$id.'/accept')->assertOk();
+        Sanctum::actingAs($acceptedPatient);
+        $this->postJson('/api/v1/doctors/verified-doctor/reviews', [
             'rating' => 5, 'comment' => 'Bohat achay doctor.',
         ])->assertCreated()->assertJsonPath('data.is_verified', true);
-
-        // Profile review data mein is_verified, guest can_review false.
         $this->getJson('/api/v1/doctors/verified-doctor')->assertOk()
-            ->assertJsonPath('data.reviews.data.0.is_verified', true)
             ->assertJsonPath('data.my_review.is_verified', true);
+        $verified = collect($this->getJson('/api/v1/doctors/verified-doctor')->json('data.reviews.data'))
+            ->firstWhere('comment', 'Bohat achay doctor.');
+        $this->assertTrue($verified['is_verified']);
+
+        // Completed appointment par bhi badge milta hai.
+        $completedPatient = $this->makePatient('completed@example.com');
+        $completedId = $this->requestAppointment($doctor, $completedPatient);
+        Sanctum::actingAs($doctor->user);
+        $this->postJson('/api/v1/doctor/appointments/'.$completedId.'/accept')->assertOk();
+        $this->postJson('/api/v1/doctor/appointments/'.$completedId.'/complete')->assertOk();
+        Sanctum::actingAs($completedPatient);
+        $this->postJson('/api/v1/doctors/verified-doctor/reviews', ['rating' => 5])
+            ->assertCreated()->assertJsonPath('data.is_verified', true);
+
+        // Guest can_review false hai.
         auth()->forgetGuards();
         $this->getJson('/api/v1/doctors/verified-doctor')->assertOk()
-            ->assertJsonPath('data.can_review', false);
+            ->assertJsonPath('data.can_review', false)
+            ->assertJsonPath('data.my_review', null);
 
-        // Purana review (bina appointment) update chalta rehta hai,
-        // delete nahi hota aur verified nahi banta.
+        // Purana review delete nahi hota aur dusri rating se badalta nahi.
         $oldReview = Review::create([
             'doctor_id' => $doctor->id, 'user_id' => $oldPatient->id,
             'rating' => 3, 'comment' => 'Purana review.',
@@ -371,15 +392,23 @@ class PhaseANearMeTest extends TestCase
         $doctor->recalculateRating();
         Sanctum::actingAs($oldPatient);
         $this->getJson('/api/v1/doctors/verified-doctor')->assertOk()
-            ->assertJsonPath('data.can_review', true); // purana review maujood hai
+            ->assertJsonPath('data.can_review', false)
+            ->assertJsonPath('data.my_review.id', $oldReview->id);
         $this->postJson('/api/v1/doctors/verified-doctor/reviews', [
-            'rating' => 4, 'comment' => 'Update kiya.',
-        ])->assertOk()
-            ->assertJsonPath('data.id', $oldReview->id)
-            ->assertJsonPath('data.is_verified', false)
-            ->assertJsonPath('data.doctor_rating_count', 2)
-            ->assertJsonPath('data.doctor_rating_avg', 4.5);
-        $this->assertDatabaseCount('reviews', 2);
+            'rating' => 1, 'comment' => 'Badalna hai.',
+        ])->assertStatus(409)->assertJsonPath('errors.code.0', 'already_rated');
+        $this->assertDatabaseHas('reviews', [
+            'id' => $oldReview->id, 'rating' => 3, 'comment' => 'Purana review.',
+        ]);
+
+        // Urdu preferred locale walay patient ko dusri rating par Urdu
+        // message milta hai.
+        Sanctum::actingAs($urduPatient);
+        $this->postJson('/api/v1/doctors/verified-doctor/reviews', ['rating' => 5])
+            ->assertCreated();
+        $this->postJson('/api/v1/doctors/verified-doctor/reviews', ['rating' => 1])
+            ->assertStatus(409)
+            ->assertJsonPath('message', 'آپ اس ڈاکٹر کو پہلے ہی ریٹنگ دے چکے ہیں۔ ایک اکاؤنٹ سے ایک ڈاکٹر کو صرف ایک بار ریٹنگ دی جا سکتی ہے۔');
     }
 
     public function test_live_availability_badge_filter_and_next_day_reset(): void

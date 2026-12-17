@@ -90,7 +90,7 @@ class PatientListingPhase6Test extends TestCase
         ]);
     }
 
-    /** Verified review rule: naya review sirf confirmed appointment ke baad. */
+    /** Accepted appointment sirf Verified Patient badge ke liye hai. */
     private function makeAcceptedAppointment(Doctor $doctor, User $patient): Appointment
     {
         return Appointment::create([
@@ -265,61 +265,82 @@ class PatientListingPhase6Test extends TestCase
             ->assertJsonPath('data.my_review.rating', 5);
     }
 
-    public function test_patient_review_create_update_delete_and_rating_recalculation(): void
+    public function test_registered_patient_can_rate_once_publicly_without_appointment(): void
     {
         $doctor = $this->makeDoctor(['slug' => 'review-doctor']);
         $patient = $this->makePatient();
         $second = $this->makePatient('second@example.com');
-        // Naya review sirf accepted appointment ke baad banta hai.
-        $this->makeAcceptedAppointment($doctor, $patient);
-        $this->makeAcceptedAppointment($doctor, $second);
 
         // Guest review nahi de sakta.
         $this->postJson('/api/v1/doctors/review-doctor/reviews', ['rating' => 5])->assertUnauthorized();
+        $this->getJson('/api/v1/doctors/review-doctor')->assertOk()
+            ->assertJsonPath('data.can_review', false);
 
+        // Registered patient baghair appointment rating/review de sakta hai.
         Sanctum::actingAs($patient);
+        $this->getJson('/api/v1/doctors/review-doctor')->assertOk()
+            ->assertJsonPath('data.can_review', true)
+            ->assertJsonPath('data.my_review', null);
         $created = $this->postJson('/api/v1/doctors/review-doctor/reviews', [
             'rating' => 4, 'comment' => 'Acha tajurba.',
         ])->assertCreated()
+            ->assertJsonPath('data.is_verified', false)
             ->assertJsonPath('data.doctor_rating_avg', 4)
             ->assertJsonPath('data.doctor_rating_count', 1);
         $reviewId = $created->json('data.id');
 
-        // Dobara POST par purana review update hota hai, naya nahi banta.
+        // Rating profile aur listing card dono par publicly nazar aati hai.
+        $this->getJson('/api/v1/doctors/review-doctor')->assertOk()
+            ->assertJsonPath('data.can_review', false)
+            ->assertJsonPath('data.my_review.id', $reviewId)
+            ->assertJsonPath('data.my_review.rating', 4)
+            ->assertJsonPath('data.reviews.data.0.comment', 'Acha tajurba.')
+            ->assertJsonPath('data.rating_avg', 4)
+            ->assertJsonPath('data.rating_count', 1);
+        $card = collect($this->getJson('/api/v1/doctors')->assertOk()->json('data.data'))
+            ->firstWhere('slug', 'review-doctor');
+        $this->assertSame(4.0, (float) $card['rating_avg']);
+        $this->assertSame(1, $card['rating_count']);
+
+        // Usi Gmail/account se dusri rating block hai aur pehli nahi badalti.
         $this->postJson('/api/v1/doctors/review-doctor/reviews', [
             'rating' => 2, 'comment' => 'Badla hua review.',
-        ])->assertOk()->assertJsonPath('data.id', $reviewId)
-            ->assertJsonPath('data.doctor_rating_avg', 2);
+        ])->assertStatus(409)
+            ->assertJsonPath('message', 'You have already rated this doctor. One account can rate a doctor only once.')
+            ->assertJsonPath('errors.code.0', 'already_rated');
         $this->assertDatabaseCount('reviews', 1);
+        $this->assertDatabaseHas('reviews', [
+            'id' => $reviewId, 'rating' => 4, 'comment' => 'Acha tajurba.',
+        ]);
 
+        // Edit/delete bhi band hai, profile aur dashboard dono routes par.
+        $this->putJson('/api/v1/doctors/review-doctor/reviews/'.$reviewId, ['rating' => 1])
+            ->assertForbidden()->assertJsonPath('errors.code.0', 'review_locked');
+        $this->deleteJson('/api/v1/doctors/review-doctor/reviews/'.$reviewId)
+            ->assertForbidden()->assertJsonPath('errors.code.0', 'review_locked');
+        $this->putJson('/api/v1/patient/reviews/'.$reviewId, ['rating' => 1])
+            ->assertForbidden()->assertJsonPath('errors.code.0', 'review_locked');
+        $this->deleteJson('/api/v1/patient/reviews/'.$reviewId)
+            ->assertForbidden()->assertJsonPath('errors.code.0', 'review_locked');
+        $this->assertDatabaseHas('reviews', ['id' => $reviewId, 'rating' => 4]);
+
+        // Dusra registered patient apni ek rating de sakta hai.
         Sanctum::actingAs($second);
         $this->postJson('/api/v1/doctors/review-doctor/reviews', ['rating' => 5])
             ->assertCreated()
-            ->assertJsonPath('data.doctor_rating_avg', 3.5)
+            ->assertJsonPath('data.doctor_rating_avg', 4.5)
             ->assertJsonPath('data.doctor_rating_count', 2);
 
-        // Doosra patient pehle ka review edit/delete nahi kar sakta.
-        $this->putJson('/api/v1/doctors/review-doctor/reviews/'.$reviewId, ['rating' => 1])
-            ->assertForbidden();
-        $this->deleteJson('/api/v1/doctors/review-doctor/reviews/'.$reviewId)
-            ->assertForbidden();
-
+        // Patient dashboard mein apni rating nazar aati hai.
         Sanctum::actingAs($patient);
-        $this->putJson('/api/v1/doctors/review-doctor/reviews/'.$reviewId, [
-            'rating' => 5, 'comment' => 'Ab bohat acha.',
-        ])->assertOk()->assertJsonPath('data.doctor_rating_avg', 5);
-
-        // Patient ke apne reviews aur wahan se delete.
         $this->getJson('/api/v1/patient/reviews')->assertOk()
             ->assertJsonCount(1, 'data.data')
+            ->assertJsonPath('data.data.0.rating', 4)
             ->assertJsonPath('data.data.0.doctor.slug', 'review-doctor');
-        $this->deleteJson('/api/v1/patient/reviews/'.$reviewId)->assertOk()
-            ->assertJsonPath('data.doctor_rating_count', 1)
-            ->assertJsonPath('data.doctor_rating_avg', 5);
-        $this->assertDatabaseCount('reviews', 1);
-        $this->assertSame(1, $doctor->fresh()->rating_count);
 
         // Validation: rating 1-5, comment max 1000.
+        $third = $this->makePatient('third@example.com');
+        Sanctum::actingAs($third);
         $this->postJson('/api/v1/doctors/review-doctor/reviews', ['rating' => 6])->assertUnprocessable();
         $this->postJson('/api/v1/doctors/review-doctor/reviews', [
             'rating' => 5, 'comment' => str_repeat('a', 1001),
@@ -342,7 +363,8 @@ class PatientListingPhase6Test extends TestCase
         Sanctum::actingAs($admin);
         $this->postJson('/api/v1/doctors/guarded-doctor/reviews', ['rating' => 5])->assertForbidden();
 
-        // Admin ka chupaya review patient edit karke wapas visible nahi kar sakta.
+        // Admin ka chupaya review patient dobara rating/edit karke
+        // wapas visible nahi kar sakta, purana review delete nahi hota.
         $review = Review::create([
             'doctor_id' => $doctor->id, 'user_id' => $patient->id,
             'rating' => 1, 'comment' => 'Bura review.', 'is_hidden' => true,
@@ -352,11 +374,41 @@ class PatientListingPhase6Test extends TestCase
 
         Sanctum::actingAs($patient);
         $this->postJson('/api/v1/doctors/guarded-doctor/reviews', ['rating' => 5, 'comment' => 'Edit kiya.'])
-            ->assertOk()->assertJsonPath('data.is_hidden', true)
-            ->assertJsonPath('data.doctor_rating_count', 0);
+            ->assertStatus(409)->assertJsonPath('errors.code.0', 'already_rated');
+        $this->putJson('/api/v1/patient/reviews/'.$review->id, ['rating' => 5])
+            ->assertForbidden()->assertJsonPath('errors.code.0', 'review_locked');
+        $this->deleteJson('/api/v1/patient/reviews/'.$review->id)
+            ->assertForbidden()->assertJsonPath('errors.code.0', 'review_locked');
         $this->assertTrue($review->fresh()->is_hidden);
+        $this->assertSame(1, $review->fresh()->rating);
         $this->getJson('/api/v1/doctors/guarded-doctor')->assertOk()
             ->assertJsonCount(0, 'data.reviews.data');
+
+        // Super Admin abusive review hide kare to woh public se ghayab
+        // ho jata hai aur average/count dobara calculate hota hai.
+        $visibleDoctor = $this->makeDoctor(['slug' => 'admin-hide-doctor']);
+        $first = $this->makePatient('hide-first@example.com');
+        $second = $this->makePatient('hide-second@example.com');
+        Sanctum::actingAs($first);
+        $abusive = $this->postJson('/api/v1/doctors/admin-hide-doctor/reviews', [
+            'rating' => 5, 'comment' => 'Abusive review.',
+        ])->assertCreated();
+        Sanctum::actingAs($second);
+        $this->postJson('/api/v1/doctors/admin-hide-doctor/reviews', [
+            'rating' => 1, 'comment' => 'Aam review.',
+        ])->assertCreated()->assertJsonPath('data.doctor_rating_avg', 3);
+
+        Sanctum::actingAs($admin);
+        $this->postJson('/api/v1/admin/reviews/'.$abusive->json('data.id').'/hide')
+            ->assertOk()->assertJsonPath('data.is_hidden', true);
+        $this->assertSame(1, $visibleDoctor->fresh()->rating_count);
+        $this->assertSame('1.00', (string) $visibleDoctor->fresh()->rating_avg);
+        $profile = $this->getJson('/api/v1/doctors/admin-hide-doctor')->assertOk()
+            ->assertJsonPath('data.rating_avg', 1)
+            ->assertJsonPath('data.rating_count', 1)
+            ->assertJsonCount(1, 'data.reviews.data')
+            ->assertJsonPath('data.reviews.data.0.comment', 'Aam review.');
+        $this->assertStringNotContainsString('Abusive review.', $profile->getContent());
     }
 
     public function test_home_has_only_real_featured_and_counts(): void

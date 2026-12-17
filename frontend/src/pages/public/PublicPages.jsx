@@ -605,11 +605,11 @@ function formatDate(value, language) {
 }
 
 function ReviewForm({ doctor, onSaved }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { user } = useAuth()
   const mine = doctor.my_review
-  const [rating, setRating] = useState(mine?.rating || 0)
-  const [comment, setComment] = useState(mine?.comment || '')
+  const [rating, setRating] = useState(0)
+  const [comment, setComment] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [notice, setNotice] = useState('')
@@ -619,7 +619,10 @@ function ReviewForm({ doctor, onSaved }) {
       <div className="admin-card">
         <h2 className="admin-title">{t('writeReview')}</h2>
         <p>{t('loginToReview')}</p>
-        <Link className="btn btn-teal" to="/patient/login">{t('loginAsPatient')}</Link>
+        <div className="d-flex gap-2 flex-wrap">
+          <Link className="btn btn-teal" to="/patient/login">{t('loginAsPatient')}</Link>
+          <Link className="btn btn-outline-teal" to="/patient/register">{t('registerAsPatient')}</Link>
+        </div>
       </div>
     )
   }
@@ -631,13 +634,18 @@ function ReviewForm({ doctor, onSaved }) {
       </div>
     )
   }
-  // Verified review: form sirf tab jab appointment confirm ho chuki ho
-  // (can_review) ya purana review pehle se mojood ho.
-  if (doctor.can_review === false && !mine) {
+  // Ek account se ek doctor ko sirf ek dafa rating milti hai. Rating
+  // de chukay patient ko form nahi, us ki apni rating nazar aati hai.
+  if (mine) {
     return (
       <div className="admin-card">
-        <h2 className="admin-title">{t('writeReview')}</h2>
-        <p className="mb-0">{t('reviewNeedsAppointment')}</p>
+        <h2 className="admin-title">{t('yourReview')}{mine.is_verified && <> <span className="badge verified-badge">✓ {t('verifiedPatient')}</span></>}</h2>
+        {notice && <div className="alert alert-success" role="status">{notice}</div>}
+        {mine.is_hidden && <div className="alert alert-warning" role="status">{t('reviewHiddenNotice')}</div>}
+        <p className="mb-1"><Stars value={mine.rating} /> <strong>{mine.rating} / 5</strong>{' '}
+          <small className="text-muted">{formatDate(mine.created_at, i18n.language)}</small></p>
+        {mine.comment && <p>{mine.comment}</p>}
+        <p className="mb-0">{t('alreadyRatedDoctor')}</p>
       </div>
     )
   }
@@ -650,27 +658,15 @@ function ReviewForm({ doctor, onSaved }) {
     }
     setBusy(true); setMessage(''); setNotice('')
     try {
-      // Dobara submit par backend purana review update karta hai.
       await api.post(`/doctors/${doctor.slug}/reviews`, { rating, comment: comment || null })
       setNotice(t('reviewSaved'))
       onSaved()
     } catch (err) {
-      setMessage(extractErrors(err, t('genericError')).message)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const remove = async () => {
-    if (!mine || !window.confirm(t('confirmDeleteReview'))) return
-    setBusy(true); setMessage(''); setNotice('')
-    try {
-      await api.delete(`/doctors/${doctor.slug}/reviews/${mine.id}`)
-      setRating(0); setComment('')
-      setNotice(t('reviewDeleted'))
-      onSaved()
-    } catch (err) {
-      setMessage(extractErrors(err, t('genericError')).message)
+      const code = err?.response?.data?.errors?.code?.[0]
+      setMessage(code === 'already_rated'
+        ? t('alreadyRatedDoctor')
+        : extractErrors(err, t('genericError')).message)
+      if (code === 'already_rated') onSaved()
     } finally {
       setBusy(false)
     }
@@ -678,10 +674,10 @@ function ReviewForm({ doctor, onSaved }) {
 
   return (
     <div className="admin-card">
-      <h2 className="admin-title">{mine ? t('yourReview') : t('writeReview')}{mine?.is_verified && <> <span className="badge verified-badge">✓ {t('verifiedPatient')}</span></>}</h2>
+      <h2 className="admin-title">{t('writeReview')}</h2>
+      <p>{t('ratingOnceNotice')}</p>
       <FormAlert message={message} />
       {notice && <div className="alert alert-success" role="status">{notice}</div>}
-      {mine?.is_hidden && <div className="alert alert-warning" role="status">{t('reviewHiddenNotice')}</div>}
       <form onSubmit={submit} noValidate>
         <div className="mb-3">
           <span className="form-label d-block">{t('selectRating')}</span>
@@ -697,16 +693,9 @@ function ReviewForm({ doctor, onSaved }) {
           <textarea id="review-comment" className="form-control" rows="3" maxLength="1000"
             value={comment} onChange={(event) => setComment(event.target.value)} />
         </FormField>
-        <div className="d-flex gap-2 flex-wrap">
-          <button type="submit" className="btn btn-teal" disabled={busy}>
-            {busy ? t('pleaseWait') : mine ? t('updateReview') : t('submitReview')}
-          </button>
-          {mine && (
-            <button type="button" className="btn btn-outline-danger" disabled={busy} onClick={remove}>
-              {t('deleteReview')}
-            </button>
-          )}
-        </div>
+        <button type="submit" className="btn btn-teal" disabled={busy}>
+          {busy ? t('pleaseWait') : t('submitReview')}
+        </button>
       </form>
     </div>
   )
@@ -1141,45 +1130,13 @@ export function PublicDoctorProfilePage() {
   )
 }
 
-function PatientReviewEditor({ review, onChanged }) {
+function PatientReviewItem({ review }) {
   const { t, i18n } = useTranslation()
   const ur = i18n.language === 'ur'
-  const [editing, setEditing] = useState(false)
-  const [rating, setRating] = useState(review.rating)
-  const [comment, setComment] = useState(review.comment || '')
-  const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState('')
   const doctorNameText = ur && review.doctor?.name_ur ? review.doctor.name_ur : review.doctor?.name
-
-  const save = async () => {
-    setBusy(true); setMessage('')
-    try {
-      await api.put(`/patient/reviews/${review.id}`, { rating, comment: comment || null })
-      setEditing(false)
-      onChanged()
-    } catch (err) {
-      setMessage(extractErrors(err, t('genericError')).message)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const remove = async () => {
-    if (!window.confirm(t('confirmDeleteReview'))) return
-    setBusy(true); setMessage('')
-    try {
-      await api.delete(`/patient/reviews/${review.id}`)
-      onChanged()
-    } catch (err) {
-      setMessage(extractErrors(err, t('genericError')).message)
-    } finally {
-      setBusy(false)
-    }
-  }
 
   return (
     <article className="review-item">
-      <FormAlert message={message} />
       <p className="mb-1">
         {review.doctor?.slug ? (
           <Link to={`/doctors/${review.doctor.slug}`}><strong>{doctorNameText}</strong></Link>
@@ -1191,40 +1148,8 @@ function PatientReviewEditor({ review, onChanged }) {
         <small className="text-muted">{formatDate(review.created_at, i18n.language)}</small>
       </p>
       {review.is_hidden && <div className="alert alert-warning" role="status">{t('reviewHiddenNotice')}</div>}
-      {editing ? (
-        <>
-          <div className="star-picker mb-2" role="radiogroup" aria-label={t('selectRating')}>
-            {[1, 2, 3, 4, 5].map((star) => (
-              <button key={star} type="button" role="radio" aria-checked={rating === star}
-                aria-label={`${star} / 5`} className={star <= rating ? 'star-filled' : 'star-empty'}
-                onClick={() => setRating(star)}>★</button>
-            ))}
-          </div>
-          <FormField id={`patient-review-${review.id}`} label={t('reviewComment')}>
-            <textarea id={`patient-review-${review.id}`} className="form-control" rows="3" maxLength="1000"
-              value={comment} onChange={(event) => setComment(event.target.value)} />
-          </FormField>
-          <div className="d-flex gap-2 flex-wrap">
-            <button type="button" className="btn btn-teal btn-sm" disabled={busy} onClick={save}>
-              {busy ? t('pleaseWait') : t('updateReview')}
-            </button>
-            <button type="button" className="btn btn-outline-teal btn-sm" disabled={busy}
-              onClick={() => setEditing(false)}>{t('back')}</button>
-          </div>
-        </>
-      ) : (
-        <>
-          {review.comment && <p className="mb-2">{review.comment}</p>}
-          <div className="d-flex gap-2 flex-wrap">
-            <button type="button" className="btn btn-outline-teal btn-sm" onClick={() => setEditing(true)}>
-              {t('editReview')}
-            </button>
-            <button type="button" className="btn btn-outline-danger btn-sm" disabled={busy} onClick={remove}>
-              {t('deleteReview')}
-            </button>
-          </div>
-        </>
-      )}
+      {review.comment && <p className="mb-2">{review.comment}</p>}
+      <p className="mb-0 text-muted">{t('ratingOnceNotice')}</p>
     </article>
   )
 }
@@ -1313,7 +1238,7 @@ export function PatientDashboardPage() {
         {reviews.loading ? <p role="status">{t('loading')}</p>
           : !reviews.data?.data?.length ? <p className="mb-0">{t('noReviews')}</p>
             : reviews.data.data.map((review) => (
-              <PatientReviewEditor key={review.id} review={review} onChanged={reviews.reload} />
+              <PatientReviewItem key={review.id} review={review} />
             ))}
       </section>
 

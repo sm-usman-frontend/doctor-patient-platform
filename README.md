@@ -349,28 +349,37 @@ profile par sirf Call/WhatsApp ke liye phone number jata hai.
 | GET | `/api/v1/home` | Featured doctors, specializations aur cities asal counts ke sath |
 | GET | `/api/v1/doctors` | Public listing, filters, sort, smart `q` search, pagination |
 | GET | `/api/v1/doctors/{slug}` | Public profile, timings, media, reviews pagination |
-| POST | `/api/v1/doctors/{slug}/reviews` | Login patient review de, dobara bhejne par purana update |
-| PUT/DELETE | `/api/v1/doctors/{slug}/reviews/{review}` | Apna review badlo/hatao |
+| POST | `/api/v1/doctors/{slug}/reviews` | Registered patient ek doctor ko sirf ek dafa rating/review de |
+| PUT/DELETE | `/api/v1/doctors/{slug}/reviews/{review}` | Rating ek dafa ke baad locked hai, edit/delete 403 |
 | GET | `/api/v1/patient/reviews` | Patient ke apne reviews |
-| PUT/DELETE | `/api/v1/patient/reviews/{review}` | Dashboard se apna review badlo/hatao |
+| PUT/DELETE | `/api/v1/patient/reviews/{review}` | Rating ek dafa ke baad locked hai, edit/delete 403 |
 
 Listing filters: `specialization_id`, `city_id`, `province_id`,
 `fee_min`, `fee_max`, `min_rating`, `consultation=online|in_clinic`,
 `available_today=1` (aaj ka din Asia/Karachi se ginna jata hai).
 Sort: `rating`, `fee_asc`, `fee_desc`, `experience`, `latest`.
 
-Review rule: ek patient ek doctor ko ek hi review de sakta hai, dobara
-submit karne par purana review update ho jata hai, naya nahi banta.
-Doctor aur admin review nahi de sakte, guest ko login lazmi hai.
-Rating 1-5 stars, comment zyada se zyada 1000 characters. Har create,
-edit aur delete par doctor ki rating average/count dobara calculate
-hoti hai. Admin ka chupaya gaya review public profile par nahi dikhta
-aur patient ke edit se dobara visible nahi hota.
+Review rule (17 December 2026 ko hacker ki hidayat se update): har
+registered/login patient kisi bhi approved public doctor ko rating aur
+review de sakta hai, appointment accept hona lazmi nahi. Ek patient
+account (ek Gmail) ek doctor ko sirf ek dafa rating de sakta hai; dusri
+koshish par saaf English/Urdu message aata hai aur purani rating nahi
+badalti. Rating denay ke baad patient usay edit ya delete bhi nahi kar
+sakta. Rating/review doctor profile par publicly nazar aata hai aur
+listing card par average rating/reviews count update hota hai. Jis
+patient ki appointment accept ya complete hui ho us ke review par
+"Verified Patient" badge aata hai, baqi reviews baghair badge ke public
+nazar aate hain. Doctor aur admin review nahi de sakte, guest ko
+login/register ka message milta hai. Rating 1-5 stars, comment zyada se
+zyada 1000 characters. Super Admin ghalat/abusive review hide kar sakta
+hai; hide honay par woh public se ghayab ho jata hai aur rating
+average/count dobara calculate hoti hai. Purane reviews delete nahi
+hote.
 
 Frontend pages: `/doctors` (cards, filters, sort, skeleton loading,
 mobile par band honay walay filters), `/doctors/{slug}` (profile, Call,
 WhatsApp, Share, timings, clinic image/video, reviews, review form) aur
-`/patient/dashboard` (apni maloomat, mere reviews edit/delete ke sath,
+`/patient/dashboard` (apni maloomat, meri di hui ratings/reviews ke sath,
 password change). Tamam text English/Urdu mein hain, Urdu mein doctor ka
 Urdu naam, about aur specialization jahan maujood ho wahan dikhta hai.
 
@@ -733,10 +742,13 @@ abhi nahi banaye, woh Phase C (baad ka) hai.
   profile par badge aata hai aur "sirf aaj available" filter kaam
   karta hai. Purani weekly timings aur available-today filter waisay
   hi hain.
-- **Verified review:** naya review sirf woh patient de sakta hai jis
-  ki appointment doctor ne accept ya complete ki ho, review par
-  "Verified Patient" badge aata hai. Baghair appointment walay ko
-  saaf message milta hai. Purane reviews delete nahi hue.
+- **Public one-time review:** har registered patient kisi bhi approved
+  public doctor ko ek dafa rating/review de sakta hai, appointment
+  lazmi nahi. Ek Gmail/account se dusri rating block hai aur pehli
+  rating edit/delete se bhi nahi badalti. Accepted/completed
+  appointment walay patient ke review par "Verified Patient" badge
+  aata hai, baqi reviews baghair badge ke public nazar aate hain.
+  Purane reviews delete nahi hue.
 - **Near Me / Mere Nazdeek:** home aur listing par button hai. Click
   par browser location permission mangta hai, user apni zaroorat
   likhta hai (maslan "dil ka doctor", smart search English/Urdu/Roman

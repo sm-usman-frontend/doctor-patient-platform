@@ -8,17 +8,22 @@ use App\Models\Appointment;
 use App\Models\Doctor;
 use App\Models\Review;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Patient reviews.
  *
- * Rule: ek patient ek doctor ko ek hi review de sakta hai. Dobara POST
- * karne par naya review nahi banta, purana review update ho jata hai.
+ * Rule: har registered/login patient kisi bhi approved public doctor ko
+ * rating/review de sakta hai, appointment lazmi nahi. Ek patient account
+ * (ek Gmail) ek doctor ko sirf ek dafa rating de sakta hai; dusri koshish
+ * par purani rating nahi badalti aur edit/delete bhi nahi hota.
+ * Accepted/completed appointment walay patient ke review par Verified
+ * Patient badge lagta hai, baqi reviews baghair badge ke public hote hain.
  * Doctor aur admin review nahi de sakte, guest ko login lazmi hai.
- * Har change par doctor ki rating average/count dobara calculate hoti hai.
- * Admin ka chupaya gaya review patient ke edit se dobara visible nahi hota.
+ * Super Admin abusive review hide kar sakta hai, jis par rating
+ * average/count dobara calculate hoti hai.
  */
 class ReviewController extends Controller
 {
@@ -36,49 +41,50 @@ class ReviewController extends Controller
 
         $data = $this->validateReview($request);
 
-        // Verified review rule: NAYA review sirf tab jab patient ki is
-        // doctor ke sath accepted ya completed appointment ho. Purana
-        // review update hamesha chalta rahega, purane reviews delete
-        // nahi hote.
         $existing = Review::query()
             ->where('doctor_id', $doctor->id)
             ->where('user_id', $request->user()->id)
             ->first();
+        if ($existing) {
+            return $this->alreadyRatedError($request);
+        }
+
         $hasConfirmedAppointment = Appointment::query()
             ->where('doctor_id', $doctor->id)
             ->where('patient_id', $request->user()->id)
             ->whereIn('status', ['accepted', 'completed'])
             ->exists();
-        if (! $existing && ! $hasConfirmedAppointment) {
-            return $this->error(
-                'Please confirm an appointment with this doctor before writing a review.',
-                403,
-            );
-        }
 
-        $review = DB::transaction(function () use ($request, $doctor, $data, $existing, $hasConfirmedAppointment) {
-            $review = Review::updateOrCreate(
-                ['doctor_id' => $doctor->id, 'user_id' => $request->user()->id],
-                [
+        try {
+            $review = DB::transaction(function () use ($request, $doctor, $data, $hasConfirmedAppointment) {
+                $review = Review::create([
+                    'doctor_id' => $doctor->id,
+                    'user_id' => $request->user()->id,
                     'rating' => $data['rating'],
                     'comment' => $data['comment'] ?? null,
-                    // Naya review verified; purana review update par
-                    // verified tab banta hai jab confirmed appointment ho,
-                    // warna purani halat barqarar rehti hai.
-                    'is_verified' => $hasConfirmedAppointment
-                        ? true
-                        : (bool) ($existing?->is_verified ?? false),
-                ],
-            );
-            $doctor->recalculateRating();
+                    'is_verified' => $hasConfirmedAppointment,
+                ]);
+                $doctor->recalculateRating();
 
-            return $review;
-        });
+                return $review;
+            });
+        } catch (QueryException $e) {
+            // Ek hi waqt mein dusri request aa jaye to database ki unique
+            // pabandi dusri rating rok degi, jawab wohi saaf message hoga.
+            $duplicate = Review::query()
+                ->where('doctor_id', $doctor->id)
+                ->where('user_id', $request->user()->id)
+                ->exists();
+            if ($duplicate) {
+                return $this->alreadyRatedError($request);
+            }
+            throw $e;
+        }
 
         return $this->success(
             $this->reviewData($review->fresh()->load('user:id,name'), $doctor->fresh()),
-            $review->wasRecentlyCreated ? 'Review submitted.' : 'Review updated.',
-            $review->wasRecentlyCreated ? 201 : 200,
+            'Review submitted.',
+            201,
         );
     }
 
@@ -92,7 +98,7 @@ class ReviewController extends Controller
             return $this->error('Review not found.', 404);
         }
 
-        return $this->updateOwnReview($request, $review, $doctor);
+        return $this->reviewLockedError($request);
     }
 
     public function destroy(Request $request, string $slug, Review $review): JsonResponse
@@ -105,7 +111,7 @@ class ReviewController extends Controller
             return $this->error('Review not found.', 404);
         }
 
-        return $this->deleteOwnReview($request, $review, $doctor);
+        return $this->reviewLockedError($request);
     }
 
     public function patientReviews(Request $request): JsonResponse
@@ -144,7 +150,7 @@ class ReviewController extends Controller
             return $error;
         }
 
-        return $this->updateOwnReview($request, $review, $review->doctor);
+        return $this->reviewLockedError($request);
     }
 
     public function destroyPatientReview(Request $request, Review $review): JsonResponse
@@ -153,45 +159,25 @@ class ReviewController extends Controller
             return $error;
         }
 
-        return $this->deleteOwnReview($request, $review, $review->doctor);
+        return $this->reviewLockedError($request);
     }
 
-    private function updateOwnReview(Request $request, Review $review, ?Doctor $doctor): JsonResponse
+    private function alreadyRatedError(Request $request): JsonResponse
     {
-        if ($review->user_id !== $request->user()->id) {
-            return $this->error('You can only edit your own review.', 403);
-        }
-        $data = $this->validateReview($request);
+        $message = $request->user()?->preferred_locale === 'ur'
+            ? 'آپ اس ڈاکٹر کو پہلے ہی ریٹنگ دے چکے ہیں۔ ایک اکاؤنٹ سے ایک ڈاکٹر کو صرف ایک بار ریٹنگ دی جا سکتی ہے۔'
+            : 'You have already rated this doctor. One account can rate a doctor only once.';
 
-        DB::transaction(function () use ($review, $doctor, $data) {
-            // is_hidden yahan change nahi hota, admin ka chupaya review
-            // patient ke edit se wapas visible nahi hoga.
-            $review->update(['rating' => $data['rating'], 'comment' => $data['comment'] ?? null]);
-            $doctor?->recalculateRating();
-        });
-
-        return $this->success(
-            $this->reviewData($review->fresh()->load('user:id,name'), $doctor?->fresh()),
-            'Review updated.',
-        );
+        return $this->error($message, 409, ['code' => ['already_rated']]);
     }
 
-    private function deleteOwnReview(Request $request, Review $review, ?Doctor $doctor): JsonResponse
+    private function reviewLockedError(Request $request): JsonResponse
     {
-        if ($review->user_id !== $request->user()->id) {
-            return $this->error('You can only delete your own review.', 403);
-        }
+        $message = $request->user()?->preferred_locale === 'ur'
+            ? 'ریٹنگ ایک بار دینے کے بعد بدلی یا حذف نہیں کی جا سکتی۔'
+            : 'A rating cannot be changed or deleted after it has been submitted once.';
 
-        DB::transaction(function () use ($review, $doctor) {
-            $review->delete();
-            $doctor?->recalculateRating();
-        });
-
-        return $this->success([
-            'deleted' => true,
-            'doctor_rating_avg' => $doctor ? (float) $doctor->fresh()->rating_avg : null,
-            'doctor_rating_count' => $doctor?->fresh()->rating_count,
-        ], 'Review deleted.');
+        return $this->error($message, 403, ['code' => ['review_locked']]);
     }
 
     private function patientError(Request $request): ?JsonResponse
