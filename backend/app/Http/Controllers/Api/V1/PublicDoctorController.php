@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Api\V1\Concerns\ApiResponses;
 use App\Http\Controllers\Controller;
+use App\Models\Appointment;
 use App\Models\City;
 use App\Models\Doctor;
 use App\Models\SearchLog;
@@ -12,6 +13,7 @@ use App\Services\SmartSearchService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -44,8 +46,14 @@ class PublicDoctorController extends Controller
             'min_rating' => ['nullable', 'numeric', 'min:0', 'max:5'],
             'consultation' => ['nullable', 'in:online,in_clinic'],
             'available_today' => ['nullable', 'boolean'],
+            'live_available_today' => ['nullable', 'boolean'],
+            // Near Me: lat/lng dono sath, sirf Pakistan ki hudood.
+            'lat' => ['nullable', 'numeric', 'required_with:lng', 'between:23,37.5'],
+            'lng' => ['nullable', 'numeric', 'required_with:lat', 'between:60.5,77.5'],
+            'radius_km' => ['nullable', 'numeric', 'in:10,25,50'],
             'sort' => ['nullable', 'in:rating,fee_asc,fee_desc,experience,latest'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:50'],
+            'page' => ['nullable', 'integer', 'min:1'],
         ]);
 
         $searchText = trim((string) ($data['q'] ?? ''));
@@ -77,19 +85,29 @@ class PublicDoctorController extends Controller
             }
         }
 
+        $hasGeo = isset($data['lat'], $data['lng']);
         $page = null;
         $similar = false;
-        foreach ($attempts as $index => [$useSpec, $useLocation, $useName]) {
-            $query = $this->listingQuery($data, $parsed, $useSpec, $useLocation, $useName);
-            if ($index < count($attempts) - 1 && ! (clone $query)->exists()) {
-                continue;
-            }
-            $page = $query->paginate($data['per_page'] ?? 12);
-            $similar = $index > 0 && $page->total() > 0;
-            break;
-        }
 
-        $page->getCollection()->transform(fn (Doctor $doctor) => $this->cardData($doctor));
+        if ($hasGeo) {
+            // Near Me: specialization/name sakht, lekin parsed city ya
+            // city_id sakht filter NAHI — warna nazdeek wala doctor
+            // sheher ki sarhad ki wajah se ghayab ho jayega. City sirf
+            // bina exact location walon ki fallback tartib ke liye hai.
+            $query = $this->listingQuery($data, $parsed, true, false, true, nearMe: true);
+            $page = $this->nearMePage($query->get(), $data, $parsed, $request);
+        } else {
+            foreach ($attempts as $index => [$useSpec, $useLocation, $useName]) {
+                $query = $this->listingQuery($data, $parsed, $useSpec, $useLocation, $useName);
+                if ($index < count($attempts) - 1 && ! (clone $query)->exists()) {
+                    continue;
+                }
+                $page = $query->paginate($data['per_page'] ?? 12);
+                $similar = $index > 0 && $page->total() > 0;
+                break;
+            }
+            $page->getCollection()->transform(fn (Doctor $doctor) => $this->cardData($doctor));
+        }
 
         if ($searchText !== '' && $parsed) {
             SearchLog::create([
@@ -112,6 +130,81 @@ class PublicDoctorController extends Controller
         ]), 'Doctors.');
     }
 
+    /**
+     * Near Me tartib aur manual pagination.
+     *
+     * Pehle exact location walay Haversine faaslay ke hisaab se
+     * (radius ho to us se bahar exact exclude), phir bina exact
+     * location walay jin ka sheher parsed city ya city_id filter se
+     * match kare. City maloom na ho aur radius khali ho to bina
+     * location walay aakhir mein aate hain; radius ho aur city na ho
+     * to woh nahi aate (faasla maloom hi nahi).
+     */
+    private function nearMePage($doctors, array $data, ?array $parsed, Request $request): LengthAwarePaginator
+    {
+        $lat = (float) $data['lat'];
+        $lng = (float) $data['lng'];
+        $radius = isset($data['radius_km']) ? (float) $data['radius_km'] : null;
+        $targetCityId = ! empty($data['city_id'])
+            ? (int) $data['city_id']
+            : ($parsed['city']?->id ?? null);
+
+        $entries = $doctors->map(function (Doctor $doctor) use ($lat, $lng) {
+            $exact = $doctor->hasExactLocation();
+
+            return [
+                'doctor' => $doctor,
+                'exact' => $exact,
+                'distance_km' => $exact
+                    ? round($this->haversineKm($lat, $lng, (float) $doctor->latitude, (float) $doctor->longitude), 1)
+                    : null,
+            ];
+        })->filter(function (array $entry) use ($radius, $targetCityId) {
+            if ($entry['exact']) {
+                return $radius === null || $entry['distance_km'] <= $radius;
+            }
+            if ($targetCityId !== null) {
+                return (int) $entry['doctor']->city_id === $targetCityId;
+            }
+
+            return $radius === null;
+        })->sortBy(fn (array $entry) => [
+            $entry['exact'] ? 0 : 1,
+            $entry['distance_km'] ?? PHP_FLOAT_MAX,
+            -(float) $entry['doctor']->rating_avg,
+            -(int) $entry['doctor']->rating_count,
+            -$entry['doctor']->created_at->timestamp,
+        ])->values();
+
+        $perPage = $data['per_page'] ?? 12;
+        $currentPage = max(1, (int) ($data['page'] ?? LengthAwarePaginator::resolveCurrentPage()));
+        $items = $entries
+            ->slice(($currentPage - 1) * $perPage, $perPage)
+            ->map(fn (array $entry) => $this->cardData(
+                $entry['doctor'],
+                $entry['distance_km'],
+                $entry['exact'] ? 'exact' : 'city',
+            ))
+            ->values();
+
+        return new LengthAwarePaginator($items, $entries->count(), $perPage, $currentPage, [
+            'path' => LengthAwarePaginator::resolveCurrentPath(),
+            'query' => $request->query(),
+        ]);
+    }
+
+    /** Do coordinates ke darmiyan faasla kilometer mein. */
+    private function haversineKm(float $lat1, float $lng1, float $lat2, float $lng2): float
+    {
+        $earthKm = 6371.0;
+        $dLat = deg2rad($lat2 - $lat1);
+        $dLng = deg2rad($lng2 - $lng1);
+        $a = sin($dLat / 2) ** 2
+            + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLng / 2) ** 2;
+
+        return $earthKm * 2 * atan2(sqrt($a), sqrt(1 - $a));
+    }
+
     /** Autocomplete: specialization, city aur public doctor naam. */
     public function suggestions(Request $request): JsonResponse
     {
@@ -131,7 +224,7 @@ class PublicDoctorController extends Controller
      * Dropdown se chuna gaya filter hamesha pehle, pehchani gayi
      * specialization/city tabhi lagti hai jab dropdown khali ho.
      */
-    private function listingQuery(array $data, ?array $parsed, bool $useSpec, bool $useLocation, bool $useName): Builder
+    private function listingQuery(array $data, ?array $parsed, bool $useSpec, bool $useLocation, bool $useName, bool $nearMe = false): Builder
     {
         $query = Doctor::query()
             ->publiclyVisible()
@@ -142,9 +235,9 @@ class PublicDoctorController extends Controller
         } elseif ($useSpec && $parsed && $parsed['specialization']) {
             $query->where('specialization_id', $parsed['specialization']->id);
         }
-        if (! empty($data['city_id'])) {
+        if (! $nearMe && ! empty($data['city_id'])) {
             $query->where('city_id', $data['city_id']);
-        } elseif ($useLocation && $parsed && $parsed['city']) {
+        } elseif (! $nearMe && $useLocation && $parsed && $parsed['city']) {
             $query->where('city_id', $parsed['city']->id);
         }
         if (! empty($data['province_id'])) {
@@ -171,6 +264,11 @@ class PublicDoctorController extends Controller
         if (($data['consultation'] ?? null) === 'in_clinic') {
             $query->where('consultation_in_clinic', true);
         }
+        if (! empty($data['live_available_today'])) {
+            // Doctor ne aaj (Asia/Karachi) khud ko available mark kiya ho.
+            $query->where('live_available', true)
+                ->whereDate('live_available_date', now('Asia/Karachi')->toDateString());
+        }
         if (! empty($data['available_today'])) {
             // Platform Pakistan ke liye hai, "aaj" Karachi ke din se ginna hai.
             $today = now('Asia/Karachi')->dayOfWeek; // 0=Sunday ... 6=Saturday
@@ -193,6 +291,8 @@ class PublicDoctorController extends Controller
     {
         $data = $request->validate([
             'reviews_per_page' => ['nullable', 'integer', 'min:1', 'max:50'],
+            'lat' => ['nullable', 'numeric', 'required_with:lng', 'between:23,37.5'],
+            'lng' => ['nullable', 'numeric', 'required_with:lat', 'between:60.5,77.5'],
         ]);
 
         $doctor = Doctor::query()
@@ -228,7 +328,34 @@ class PublicDoctorController extends Controller
             $myReview = $own ? $this->reviewData($own) : null;
         }
 
-        return $this->success(array_merge($this->profileData($doctor), [
+        // Verified review: login patient tabhi naya review likh sakta
+        // hai jab accepted/completed appointment ho, ya purana review
+        // pehle se maujood ho (woh update ho sakta hai).
+        $canReview = false;
+        if ($viewer && $viewer->role === 'user') {
+            $canReview = $myReview !== null || Appointment::query()
+                ->where('doctor_id', $doctor->id)
+                ->where('patient_id', $viewer->id)
+                ->whereIn('status', ['accepted', 'completed'])
+                ->exists();
+        }
+
+        $distanceKm = null;
+        $distanceBasis = null;
+        if (isset($data['lat'], $data['lng'])) {
+            if ($doctor->hasExactLocation()) {
+                $distanceKm = round($this->haversineKm(
+                    (float) $data['lat'], (float) $data['lng'],
+                    (float) $doctor->latitude, (float) $doctor->longitude,
+                ), 1);
+                $distanceBasis = 'exact';
+            } else {
+                $distanceBasis = 'city';
+            }
+        }
+
+        return $this->success(array_merge($this->profileData($doctor, $distanceKm, $distanceBasis), [
+            'can_review' => $canReview,
             'reviews' => $reviews,
             'my_review' => $myReview,
         ]), 'Doctor profile.');
@@ -270,7 +397,7 @@ class PublicDoctorController extends Controller
         ], 'Home data.');
     }
 
-    private function cardData(Doctor $doctor): array
+    private function cardData(Doctor $doctor, ?float $distanceKm = null, ?string $distanceBasis = null): array
     {
         return [
             'id' => $doctor->id,
@@ -288,12 +415,16 @@ class PublicDoctorController extends Controller
             'pmdc_verified' => (bool) $doctor->pmdc_verified,
             'consultation_in_clinic' => (bool) $doctor->consultation_in_clinic,
             'consultation_online' => (bool) $doctor->consultation_online,
+            // Aaj ki live availability: available|unavailable|null.
+            'live_status' => $doctor->liveStatus(),
+            'distance_km' => $distanceKm !== null ? round($distanceKm, 1) : null,
+            'distance_basis' => $distanceBasis,
         ];
     }
 
-    private function profileData(Doctor $doctor): array
+    private function profileData(Doctor $doctor, ?float $distanceKm = null, ?string $distanceBasis = null): array
     {
-        return array_merge($this->cardData($doctor), [
+        return array_merge($this->cardData($doctor, $distanceKm, $distanceBasis), [
             // Call/WhatsApp ke liye phone public hai, email kabhi nahi jata.
             'phone' => $doctor->user?->phone,
             'qualifications' => $doctor->qualifications,
@@ -322,6 +453,7 @@ class PublicDoctorController extends Controller
             'rating' => $review->rating,
             'comment' => $review->comment,
             'is_hidden' => (bool) $review->is_hidden,
+            'is_verified' => (bool) $review->is_verified,
             'created_at' => $review->created_at?->toISOString(),
             'updated_at' => $review->updated_at?->toISOString(),
         ];

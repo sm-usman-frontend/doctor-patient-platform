@@ -15,19 +15,20 @@ import {
   DoctorsListingPage, PublicDoctorProfilePage, PatientDashboardPage,
 } from './pages/public/PublicPages'
 import {
-  AdminCatalogPage, AdminDashboardPage, AdminDoctorDetailPage, AdminDoctorsPage,
+  AdminAppointmentsPage, AdminCatalogPage, AdminDashboardPage, AdminDoctorDetailPage, AdminDoctorsPage,
   AdminLoginPage, AdminNotificationsPage, AdminPaymentsPage, AdminReviewsPage,
   AdminSearchLogsPage,
   AdminSettingsPage, AdminUsersPage,
 } from './pages/admin/AdminPages'
 import {
-  DoctorAvailabilityPage, DoctorDashboardPage, DoctorMediaPage, DoctorMessagesPage,
+  DoctorAppointmentsPage, DoctorAvailabilityPage, DoctorDashboardPage, DoctorMediaPage, DoctorMessagesPage,
   DoctorPasswordPage, DoctorProfilePage, DoctorResubscriptionPage, DoctorReviewsPage,
 } from './pages/doctor/DoctorPages'
 import Seo from './components/Seo'
 import GetAppBanner from './components/GetAppBanner'
 import { initNative, isNativeApp } from './utils/native'
-import { MedicalDisclaimerPage, PrivacyPolicyPage, TermsPage } from './pages/legal/LegalPages'
+import { MedicalDisclaimerPage, PrivacyPolicyPage, RefundPolicyPage, TermsPage } from './pages/legal/LegalPages'
+import WhatsAppSupport from './components/WhatsAppSupport'
 import './App.css'
 
 function ProtectedRoute({ role, children }) {
@@ -131,6 +132,7 @@ function Footer() {
             <li><Link to="/privacy-policy">{t('privacyPolicy')}</Link></li>
             <li><Link to="/terms">{t('termsOfService')}</Link></li>
             <li><Link to="/medical-disclaimer">{t('medicalDisclaimerTitle')}</Link></li>
+            <li><Link to="/refund-policy">{t('refundPolicy')}</Link></li>
           </ul>
         </div>
         <div>
@@ -241,7 +243,7 @@ function Splash() {
 function PrivateSeo() {
   const { t } = useTranslation()
   const { pathname } = useLocation()
-  const privatePath = /^(\/admin|\/patient\/(dashboard|login|register)|\/doctor\/(dashboard|profile|availability|media|reviews|messages|resubscription|password|login|register)|\/dashboard|\/forgot-password|\/reset-password)/.test(pathname)
+  const privatePath = /^(\/admin|\/patient\/(dashboard|login|register)|\/doctor\/(dashboard|appointments|profile|availability|media|reviews|messages|resubscription|password|login|register)|\/dashboard|\/forgot-password|\/reset-password)/.test(pathname)
   if (!privatePath) return null
   return <Seo title={t('appName')} description={t('footerAbout')} path={pathname} noindex />
 }
@@ -265,6 +267,7 @@ export default function App() {
         <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/medical-disclaimer" element={<MedicalDisclaimerPage />} />
+        <Route path="/refund-policy" element={<RefundPolicyPage />} />
         <Route path="/patient/register" element={<RegisterPatientPage />} />
         <Route path="/patient/login" element={<LoginPage role="user" />} />
         <Route path="/doctor/register" element={<RegisterDoctorPage />} />
@@ -278,6 +281,9 @@ export default function App() {
         )} />
         <Route path="/doctor/dashboard" element={(
           <ProtectedRoute role="doctor"><DoctorDashboardPage /></ProtectedRoute>
+        )} />
+        <Route path="/doctor/appointments" element={(
+          <ProtectedRoute role="doctor"><DoctorAppointmentsPage /></ProtectedRoute>
         )} />
         <Route path="/doctor/profile" element={(
           <ProtectedRoute role="doctor"><DoctorProfilePage /></ProtectedRoute>
@@ -306,6 +312,7 @@ export default function App() {
         <Route path="/admin/login" element={<AdminLoginPage />} />
         <Route path="/admin" element={<ProtectedRoute role="admin"><AdminDashboardPage /></ProtectedRoute>} />
         <Route path="/admin/doctors" element={<ProtectedRoute role="admin"><AdminDoctorsPage /></ProtectedRoute>} />
+        <Route path="/admin/appointments" element={<ProtectedRoute role="admin"><AdminAppointmentsPage /></ProtectedRoute>} />
         <Route path="/admin/doctors/:id" element={<ProtectedRoute role="admin"><AdminDoctorDetailPage /></ProtectedRoute>} />
         <Route path="/admin/payments" element={<ProtectedRoute role="admin"><AdminPaymentsPage /></ProtectedRoute>} />
         <Route path="/admin/users" element={<ProtectedRoute role="admin"><AdminUsersPage /></ProtectedRoute>} />
@@ -318,6 +325,7 @@ export default function App() {
       </Routes>
       <GetAppBanner />
       <Footer />
+      <WhatsAppSupport />
     </div>
   )
 }

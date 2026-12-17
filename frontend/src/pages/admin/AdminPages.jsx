@@ -4,6 +4,10 @@ import { useTranslation } from 'react-i18next'
 import api, { extractErrors } from '../../api/client'
 import { useAuth } from '../../auth/AuthContext'
 import FormField, { FormAlert } from '../../components/FormField'
+import { AppointmentStatusBadge } from '../../components/Appointments'
+import {
+  formatAppointmentDate, formatPreferredTime, localizedText, normalizeList,
+} from '../../utils/appointments'
 import { browserCanShowImage, browserCanPlayVideo } from '../../utils/media'
 
 const DAYS = ['daySunday', 'dayMonday', 'dayTuesday', 'dayWednesday', 'dayThursday', 'dayFriday', 'daySaturday']
@@ -31,7 +35,8 @@ function useLoad(loader, deps = []) {
 export function AdminLayout({ title, children }) {
   const { t } = useTranslation()
   const links = [
-    ['/admin', 'dashboard'], ['/admin/doctors', 'doctors'], ['/admin/users', 'patients'],
+    ['/admin', 'dashboard'], ['/admin/doctors', 'doctors'], ['/admin/appointments', 'appointments'],
+    ['/admin/users', 'patients'],
     ['/admin/payments', 'pendingRenewals'], ['/admin/reviews', 'reviews'], ['/admin/notifications', 'notifications'],
     ['/admin/search-logs', 'searchLogs'], ['/admin/catalog', 'catalog'], ['/admin/settings', 'settings'],
   ]
@@ -492,6 +497,84 @@ export function AdminDoctorDetailPage() {
 }
 
 
+export function AdminAppointmentsPage() {
+  const { t, i18n } = useTranslation()
+  const ur = i18n.language === 'ur'
+  const [status, setStatus] = useState('')
+  const { data, error, loading } = useLoad(
+    async () => normalizeList((await api.get('/admin/appointments', { params: { per_page: 100 } })).data.data),
+  )
+  const appointments = (data || []).filter(
+    (appointment) => !status || appointment.status === status,
+  )
+  const statusKeys = {
+    pending: 'statusPending', accepted: 'statusAccepted', rejected: 'statusRejected',
+    cancelled: 'statusCancelled', completed: 'statusCompleted',
+  }
+
+  return (
+    <AdminLayout title={t('appointments')}>
+      <div className="mb-3" style={{ maxWidth: 320 }}>
+        <select className="form-select" value={status} aria-label={t('status')}
+          onChange={(event) => setStatus(event.target.value)}>
+          <option value="">{t('allAppointmentStatuses')}</option>
+          {Object.entries(statusKeys).map(([value, key]) => (
+            <option key={value} value={value}>{t(key)}</option>
+          ))}
+        </select>
+      </div>
+      <FormAlert message={error} />
+      {loading ? <p role="status">{t('loading')}</p>
+        : appointments.length === 0 ? <p>{t('noAppointments')}</p> : (
+          <div className="table-responsive">
+            <table className="table align-middle">
+              <thead><tr>
+                <th>{t('patient')}</th><th>{t('doctor')}</th>
+                <th>{t('appointmentDate')}</th><th>{t('consultationType')}</th>
+                <th>{t('status')}</th><th>{t('noteLabel')}</th>
+              </tr></thead>
+              <tbody>
+                {appointments.map((appointment) => {
+                  const doctor = appointment.doctor
+                  const patientPhone = appointment.patient_phone || appointment.patient?.phone
+                  return (
+                    <tr key={appointment.id}>
+                      <td>
+                        {appointment.patient?.name || '-'}
+                        {patientPhone && <><br /><small dir="ltr">{patientPhone}</small></>}
+                      </td>
+                      <td>
+                        {doctor ? (ur && doctor.name_ur ? doctor.name_ur : doctor.name) : '-'}
+                        {(doctor?.specialization || doctor?.city) && (
+                          <><br /><small>
+                            {[localizedText(doctor.specialization, ur), localizedText(doctor.city, ur)]
+                              .filter(Boolean).join(' / ')}
+                          </small></>
+                        )}
+                      </td>
+                      <td>
+                        {formatAppointmentDate(appointment.appointment_date, i18n.language)}
+                        <br /><small dir="ltr">{formatPreferredTime(appointment.preferred_time)}</small>
+                      </td>
+                      <td>{appointment.consultation_type === 'online' ? t('online') : t('inClinic')}</td>
+                      <td>
+                        <AppointmentStatusBadge status={appointment.status} />
+                        {appointment.status_reason && (
+                          <><br /><small>{appointment.status_reason}</small></>
+                        )}
+                      </td>
+                      <td>{appointment.note || '-'}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+    </AdminLayout>
+  )
+}
+
 export function AdminPaymentsPage() {
   const { t, i18n } = useTranslation()
   const [type, setType] = useState('renewal')
@@ -571,6 +654,13 @@ export function AdminSettingsPage() {
     ['subscription_fee', 'subscriptionFeeLabel', 'number'], ['subscription_days', 'subscriptionDays', 'number'],
     ['grace_days', 'graceDays', 'number'], ['admin_contact_phone', 'adminContactPhone', 'tel'],
   ]
+  // WhatsApp support fields sirf tab jab backend settings mein bheje.
+  if (values && 'whatsapp_number' in values) {
+    fields.push(['whatsapp_number', 'whatsappNumber', 'tel'])
+  }
+  if (values && 'support_hours' in values) {
+    fields.push(['support_hours', 'supportHours', 'text'])
+  }
   return (
     <AdminLayout title={t('settings')}>
       <FormAlert message={message || error} />

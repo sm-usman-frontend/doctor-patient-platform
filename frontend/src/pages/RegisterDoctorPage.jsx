@@ -7,6 +7,8 @@ import FormField, { FormAlert } from '../components/FormField'
 import CityTypeahead from '../components/CityTypeahead'
 import SpecializationTypeahead from '../components/SpecializationTypeahead'
 import PaymentAccountBox from '../components/PaymentAccountBox'
+import ClinicLocationFields from '../components/ClinicLocationFields'
+import { locationErrorKey } from '../utils/clinicLocation'
 import {
   IMAGE_ACCEPT, VIDEO_ACCEPT, isImageFile, isVideoFile,
   browserCanShowImage, browserCanPlayVideo,
@@ -23,6 +25,7 @@ const FIELD_STEP = {
   profile_picture: 1, name_ur: 1, specialization_id: 1, custom_specialization: 1, specialization_name: 1, qualifications: 1,
   pmdc_number: 1, experience_years: 1, about: 1, about_ur: 1,
   clinic_name: 2, address: 2, province_id: 2, city_id: 2, city_name: 2, fee: 2,
+  latitude: 2, longitude: 2,
   consultation_in_clinic: 2, consultation_online: 2, availability: 2,
   clinic_image: 2, clinic_video: 2,
   payment_method: 3, payment_screenshot: 3,
@@ -41,6 +44,7 @@ export default function RegisterDoctorPage() {
     name_ur: '', specialization_id: '', specialization_name: '', qualifications: '', pmdc_number: '',
     experience_years: '', about: '', about_ur: '',
     clinic_name: '', address: '', province_id: '', city_id: '', city_name: '', fee: '',
+    latitude: '', longitude: '',
     consultation_in_clinic: true, consultation_online: false,
     payment_method: '',
   })
@@ -179,6 +183,8 @@ export default function RegisterDoctorPage() {
     }
     if (which === 2) {
       required('address'); required('province_id'); required('city_name')
+      const locationProblem = locationErrorKey(form.latitude, form.longitude)
+      if (locationProblem) next.latitude = [t(locationProblem)]
       if (!form.consultation_in_clinic && !form.consultation_online) {
         next.consultation_in_clinic = [t('errConsultation')]
       }
@@ -249,6 +255,11 @@ export default function RegisterDoctorPage() {
       }
       if (form.city_id) payload.append('city_id', form.city_id)
       else if (form.city_name.trim()) payload.append('city_name', form.city_name.trim())
+      // Clinic location optional hai: dono bhare hon tabhi bhejo.
+      if (form.latitude.trim() && form.longitude.trim()) {
+        payload.append('latitude', form.latitude.trim())
+        payload.append('longitude', form.longitude.trim())
+      }
       payload.append('consultation_in_clinic', form.consultation_in_clinic ? '1' : '0')
       payload.append('consultation_online', form.consultation_online ? '1' : '0')
       payload.append('preferred_locale', i18n.language === 'ur' ? 'ur' : 'en')
@@ -469,6 +480,15 @@ export default function RegisterDoctorPage() {
                   <textarea id="address" className="form-control" rows="2"
                     value={form.address} onChange={update('address')} required />
                 </FormField>
+                <ClinicLocationFields
+                  idPrefix="register"
+                  latitude={form.latitude}
+                  longitude={form.longitude}
+                  errors={errors}
+                  onChange={(latitude, longitude) => setForm(
+                    (current) => ({ ...current, latitude, longitude }),
+                  )}
+                />
                 <fieldset className="mb-3">
                   <legend className="form-label fw-semibold">{t('consultationOptions')}</legend>
                   <div className="form-check form-check-inline">

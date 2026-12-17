@@ -7,6 +7,10 @@ import DeleteAccountCard from '../../components/DeleteAccountCard'
 import CityTypeahead from '../../components/CityTypeahead'
 import SpecializationTypeahead from '../../components/SpecializationTypeahead'
 import PaymentAccountBox from '../../components/PaymentAccountBox'
+import ClinicLocationFields from '../../components/ClinicLocationFields'
+import { locationErrorKey, locationPayload } from '../../utils/clinicLocation'
+import { DoctorAppointmentsSection, NotificationsSection } from '../../components/Appointments'
+import { LiveBadge } from '../../components/LiveBadge'
 import {
   IMAGE_ACCEPT, VIDEO_ACCEPT, isImageFile, isVideoFile,
   browserCanShowImage, browserCanPlayVideo,
@@ -167,7 +171,8 @@ function DoctorLayout({ title, dashboard, children }) {
   const { t } = useTranslation()
   const approved = dashboard?.doctor?.status === 'approved'
   const links = approved ? [
-    ['/doctor/dashboard', 'dashboardNav'], ['/doctor/profile', 'profileNav'],
+    ['/doctor/dashboard', 'dashboardNav'], ['/doctor/appointments', 'appointmentsNav'],
+    ['/doctor/profile', 'profileNav'],
     ['/doctor/availability', 'availabilityNav'], ['/doctor/media', 'mediaNav'],
     ['/doctor/reviews', 'reviewsNav'], ['/doctor/messages', 'messagesNav'],
     ['/doctor/resubscription', 'resubscription'], ['/doctor/password', 'passwordNav'],
@@ -193,6 +198,94 @@ function DoctorLayout({ title, dashboard, children }) {
   )
 }
 
+/**
+ * Aaj ki live availability ka bara toggle.
+ * Maujooda haalat doctor profile ke live_status se aati hai
+ * (available / unavailable / null = abhi set nahi ki).
+ */
+function LiveAvailabilityToggle() {
+  const { t } = useTranslation()
+  const profile = useLoad(async () => (await api.get('/doctor/profile')).data.data)
+  const [liveStatus, setLiveStatus] = useState(undefined)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const [notice, setNotice] = useState('')
+  const current = liveStatus === undefined ? profile.data?.live_status : liveStatus
+
+  const setAvailability = async (available) => {
+    setBusy(true); setMessage(''); setNotice('')
+    try {
+      const response = await api.post('/doctor/live-availability', { available })
+      const saved = response.data.data?.live_status
+      setLiveStatus(saved === 'available' || saved === 'unavailable'
+        ? saved : (available ? 'available' : 'unavailable'))
+      setNotice(t('liveStatusSaved'))
+    } catch (err) {
+      setMessage(extractErrors(err, t('genericError')).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="admin-card">
+      <h2 className="admin-title">{t('liveAvailabilityTitle')}</h2>
+      <p className="text-muted">{t('liveAvailabilityText')}</p>
+      <FormAlert message={message || profile.error} />
+      {notice && <div className="alert alert-success" role="status">{notice}</div>}
+      {profile.loading ? <p role="status">{t('loading')}</p> : (
+        <>
+          <p className="mb-3">
+            {current === 'available' || current === 'unavailable'
+              ? <LiveBadge liveStatus={current} />
+              : <span className="text-muted fw-semibold">{t('liveStatusUnknown')}</span>}
+          </p>
+          <div className="live-toggle" role="group" aria-label={t('liveAvailabilityTitle')}>
+            <button
+              type="button"
+              className={`btn ${current === 'available' ? 'btn-success' : 'btn-outline-success'}`}
+              aria-pressed={current === 'available'}
+              disabled={busy}
+              onClick={() => setAvailability(true)}
+            >
+              ✓ {t('iAmAtClinicToday')}
+            </button>
+            <button
+              type="button"
+              className={`btn ${current === 'unavailable' ? 'btn-secondary' : 'btn-outline-secondary'}`}
+              aria-pressed={current === 'unavailable'}
+              disabled={busy}
+              onClick={() => setAvailability(false)}
+            >
+              ✕ {t('iAmNotAtClinicToday')}
+            </button>
+          </div>
+        </>
+      )}
+    </section>
+  )
+}
+
+export function DoctorAppointmentsPage() {
+  const { t } = useTranslation()
+  const dashboard = useDashboard()
+  if (dashboard.loading) {
+    return <main className="container admin-page"><p role="status">{t('loading')}</p></main>
+  }
+  if (!dashboard.data) {
+    return <main className="container admin-page"><FormAlert message={dashboard.error} /></main>
+  }
+  return (
+    <DoctorLayout title={t('appointments')} dashboard={dashboard.data}>
+      <Banners dashboard={dashboard.data} reload={dashboard.reload} />
+      <StatusScreen dashboard={dashboard.data} />
+      <LiveAvailabilityToggle />
+      <DoctorAppointmentsSection />
+      <NotificationsSection />
+    </DoctorLayout>
+  )
+}
+
 export function DoctorDashboardPage() {
   const { t, i18n } = useTranslation()
   const { data, error, loading, reload } = useDashboard()
@@ -210,6 +303,7 @@ export function DoctorDashboardPage() {
       {doctor.status === 'approved' && (
         <>
           <p className="fs-5">{t('welcome')}, {ur && doctor.name_ur ? doctor.name_ur : doctor.name}</p>
+          <LiveAvailabilityToggle />
           <div className="row g-3">
             <div className="col-md-6">
               <div className="admin-card h-100">
@@ -248,6 +342,9 @@ export function DoctorDashboardPage() {
             <div className="col-6 col-md-4">
               <div className="admin-stat"><span>{data.unread_messages_count}</span><small>{t('adminMessages')}</small></div>
             </div>
+          </div>
+          <div className="mt-3">
+            <NotificationsSection />
           </div>
         </>
       )}
@@ -289,9 +386,16 @@ export function DoctorProfilePage() {
 
   const onSubmit = async (event) => {
     event.preventDefault()
+    const locationProblem = locationErrorKey(values.latitude, values.longitude)
+    if (locationProblem) {
+      setErrors({ latitude: [t(locationProblem)] })
+      setMessage(t(locationProblem))
+      return
+    }
     setBusy(true); setErrors({}); setMessage(''); setNotice('')
     try {
       const payload = {
+        ...locationPayload(values.latitude, values.longitude),
         name: values.name, name_ur: values.name_ur || null, phone: values.phone,
         specialization_id: values.specialization_id ? Number(values.specialization_id) : null,
         specialization_name: (values.specialization_name ?? values.specialization ?? '').trim() || null,
@@ -417,6 +521,13 @@ export function DoctorProfilePage() {
             </FormField>
           </div>
         </div>
+        <ClinicLocationFields
+          idPrefix="doc"
+          latitude={values.latitude ?? ''}
+          longitude={values.longitude ?? ''}
+          errors={errors}
+          onChange={(latitude, longitude) => setForm({ ...values, latitude, longitude })}
+        />
         <FormField id="doc-about" label={t('aboutDoctor')} error={errors.about}>
           <textarea id="doc-about" className="form-control" rows="4" maxLength="1000"
             value={values.about || ''} onChange={update('about')} required />
@@ -794,7 +905,9 @@ export function DoctorReviewsPage() {
       {reviews.loading ? <p>{t('loading')}</p> : !reviews.data?.data?.length ? <p>{t('noReviews')}</p> : (
         reviews.data.data.map((review) => (
           <div key={review.id} className="admin-card">
-            <strong>{review.patient_name}</strong> · {'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}
+            <strong>{review.patient_name}</strong>
+            {review.is_verified && <> <span className="badge verified-badge">✓ {t('verifiedPatient')}</span></>}
+            {' · '}{'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}
             <p className="mb-1">{review.comment || ''}</p>
             <small className="text-muted">{formatDate(review.created_at, i18n.language)}</small>
           </div>

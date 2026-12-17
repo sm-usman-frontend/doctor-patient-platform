@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Api\V1\Concerns\ApiResponses;
 use App\Http\Controllers\Controller;
+use App\Models\Appointment;
 use App\Models\Doctor;
 use App\Models\Review;
 use Illuminate\Http\JsonResponse;
@@ -35,10 +36,39 @@ class ReviewController extends Controller
 
         $data = $this->validateReview($request);
 
-        $review = DB::transaction(function () use ($request, $doctor, $data) {
+        // Verified review rule: NAYA review sirf tab jab patient ki is
+        // doctor ke sath accepted ya completed appointment ho. Purana
+        // review update hamesha chalta rahega, purane reviews delete
+        // nahi hote.
+        $existing = Review::query()
+            ->where('doctor_id', $doctor->id)
+            ->where('user_id', $request->user()->id)
+            ->first();
+        $hasConfirmedAppointment = Appointment::query()
+            ->where('doctor_id', $doctor->id)
+            ->where('patient_id', $request->user()->id)
+            ->whereIn('status', ['accepted', 'completed'])
+            ->exists();
+        if (! $existing && ! $hasConfirmedAppointment) {
+            return $this->error(
+                'Please confirm an appointment with this doctor before writing a review.',
+                403,
+            );
+        }
+
+        $review = DB::transaction(function () use ($request, $doctor, $data, $existing, $hasConfirmedAppointment) {
             $review = Review::updateOrCreate(
                 ['doctor_id' => $doctor->id, 'user_id' => $request->user()->id],
-                ['rating' => $data['rating'], 'comment' => $data['comment'] ?? null],
+                [
+                    'rating' => $data['rating'],
+                    'comment' => $data['comment'] ?? null,
+                    // Naya review verified; purana review update par
+                    // verified tab banta hai jab confirmed appointment ho,
+                    // warna purani halat barqarar rehti hai.
+                    'is_verified' => $hasConfirmedAppointment
+                        ? true
+                        : (bool) ($existing?->is_verified ?? false),
+                ],
             );
             $doctor->recalculateRating();
 
@@ -199,6 +229,7 @@ class ReviewController extends Controller
             'rating' => $review->rating,
             'comment' => $review->comment,
             'is_hidden' => (bool) $review->is_hidden,
+            'is_verified' => (bool) $review->is_verified,
             'doctor_rating_avg' => $doctor ? (float) $doctor->rating_avg : null,
             'doctor_rating_count' => $doctor?->rating_count,
             'created_at' => $review->created_at?->toISOString(),

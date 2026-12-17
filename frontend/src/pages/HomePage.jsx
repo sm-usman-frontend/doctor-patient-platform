@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import api, { extractErrors } from '../api/client'
 import { DoctorCard } from './public/PublicPages'
 import SearchBox from '../components/SearchBox'
+import NearMeSearch from '../components/NearMeSearch'
 import Seo from '../components/Seo'
 import { siteUrl } from '../utils/siteUrl'
 
@@ -166,6 +167,7 @@ export default function HomePage() {
               <button key={term} type="button" onClick={() => onSearch(term)}>{term}</button>
             ))}
           </div>
+          <NearMeSearch variant="hero" initialQuery={query} />
         </div>
       </section>
 

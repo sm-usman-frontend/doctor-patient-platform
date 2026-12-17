@@ -147,11 +147,20 @@ Har step mukammal honay par `[ ]` ko `[x]` kar dein.
       approve karein, PMDC Verified badge sirf tasdeeq ke baad on karein
 - [ ] Search Logs page rozana dekhein, jin searches ka result na mile
       un ke lafz alias mein add karein
+- [ ] Phase A test karein: ek doctor clinic location ke sath register
+      karke approve karein, Near Me se faasla check karein, patient
+      appointment bhej kar doctor se accept karwayein, phir verified
+      review dein, live availability on/off karke badge dekhein
+- [ ] Admin Settings mein WhatsApp support number aur support hours
+      check karein, refund policy page (`/refund-policy`) parh kar
+      tasdeeq karein
 
 ## 10. Launch ke baad har haftay
 
 - [ ] Pending doctors aur renewal payments check karein
 - [ ] Expiring soon aur grace period walay doctors ko banner message bhejein
 - [ ] Reviews dekhein, ghalat review chupayein
+- [ ] Appointments dekhein (Admin > Appointments), pending requests
+      par doctor ko yaad dilayein
 - [ ] Backup ban raha hai ya nahi, ye check karein
 - [ ] Search Console mein indexing aur ghaltiyan dekhein

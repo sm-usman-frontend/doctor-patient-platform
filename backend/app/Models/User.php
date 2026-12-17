@@ -63,6 +63,17 @@ class User extends Authenticatable
         return $this->hasMany(Review::class);
     }
 
+    /** Patient ki apni appointment requests. */
+    public function appointments(): HasMany
+    {
+        return $this->hasMany(Appointment::class, 'patient_id');
+    }
+
+    public function appNotifications(): HasMany
+    {
+        return $this->hasMany(AppNotification::class);
+    }
+
     public function sendPasswordResetNotification(#[\SensitiveParameter] $token): void
     {
         $notification = new ResetPasswordNotification($token);

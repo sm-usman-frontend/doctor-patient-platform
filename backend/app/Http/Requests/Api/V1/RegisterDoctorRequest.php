@@ -36,7 +36,7 @@ class RegisterDoctorRequest extends ApiFormRequest
         }
 
         // Khali optional fields null kar do taake validation saaf rahe.
-        foreach (['name_ur', 'pmdc_number', 'clinic_name', 'fee', 'about_ur', 'payment_method', 'city_name', 'custom_specialization', 'specialization_name', 'specialization_id', 'city_id'] as $field) {
+        foreach (['name_ur', 'pmdc_number', 'clinic_name', 'fee', 'about_ur', 'payment_method', 'city_name', 'custom_specialization', 'specialization_name', 'specialization_id', 'city_id', 'latitude', 'longitude'] as $field) {
             if ($this->input($field) === '') {
                 $merge[$field] = null;
             }
@@ -77,6 +77,10 @@ class RegisterDoctorRequest extends ApiFormRequest
             'about_ur' => ['nullable', 'string', 'max:1000'],
             'consultation_in_clinic' => ['nullable', 'boolean'],
             'consultation_online' => ['nullable', 'boolean'],
+            // Clinic exact location (Near Me): dono sath ya dono khali,
+            // sirf Pakistan ki hudood ke andar.
+            'latitude' => ['nullable', 'numeric', 'required_with:longitude', 'between:23,37.5'],
+            'longitude' => ['nullable', 'numeric', 'required_with:latitude', 'between:60.5,77.5'],
 
             'availability' => ['nullable', 'array', 'max:100'],
             'availability.*.day_of_week' => ['required', 'integer', 'min:0', 'max:6'],

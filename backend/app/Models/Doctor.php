@@ -22,6 +22,7 @@ class Doctor extends Model
         'approved_at', 'approved_by', 'subscription_started_at',
         'subscription_ends_at', 'grace_ends_at', 'subscription_status',
         'rating_avg', 'rating_count', 'search_text',
+        'latitude', 'longitude', 'live_available', 'live_available_date',
     ];
 
     protected function casts(): array
@@ -35,6 +36,10 @@ class Doctor extends Model
             'subscription_ends_at' => 'datetime',
             'grace_ends_at' => 'datetime',
             'rating_avg' => 'decimal:2',
+            'latitude' => 'float',
+            'longitude' => 'float',
+            'live_available' => 'boolean',
+            'live_available_date' => 'date:Y-m-d',
         ];
     }
 
@@ -76,6 +81,31 @@ class Doctor extends Model
     public function messages(): HasMany
     {
         return $this->hasMany(DoctorMessage::class);
+    }
+
+    public function appointments(): HasMany
+    {
+        return $this->hasMany(Appointment::class);
+    }
+
+    /**
+     * Aaj (Asia/Karachi) ki live availability.
+     * 'available' | 'unavailable' | null (null = aaj set nahi kiya,
+     * kal ki setting aaj khud null ho jati hai).
+     */
+    public function liveStatus(): ?string
+    {
+        if (! $this->live_available_date
+            || $this->live_available_date->toDateString() !== now('Asia/Karachi')->toDateString()) {
+            return null;
+        }
+
+        return $this->live_available ? 'available' : 'unavailable';
+    }
+
+    public function hasExactLocation(): bool
+    {
+        return $this->latitude !== null && $this->longitude !== null;
     }
 
     /**

@@ -563,6 +563,9 @@ class AdminController extends Controller
             'fee' => $doctor->fee, 'about' => $doctor->about, 'about_ur' => $doctor->about_ur,
             'consultation_in_clinic' => (bool) $doctor->consultation_in_clinic,
             'consultation_online' => (bool) $doctor->consultation_online,
+            'latitude' => $doctor->latitude !== null ? (float) $doctor->latitude : null,
+            'longitude' => $doctor->longitude !== null ? (float) $doctor->longitude : null,
+            'live_status' => $doctor->liveStatus(),
             'profile_image_url' => $media($doctor->profile_image),
             'clinic_image_url' => $media($doctor->clinic_image),
             'clinic_video_url' => $media($doctor->clinic_video),
@@ -606,6 +609,7 @@ class AdminController extends Controller
             'patient_name' => $review->user?->name, 'patient_email' => $review->user?->email,
             'rating' => $review->rating, 'comment' => $review->comment,
             'is_hidden' => (bool) $review->is_hidden,
+            'is_verified' => (bool) $review->is_verified,
             'created_at' => $review->created_at?->toISOString(),
         ];
     }

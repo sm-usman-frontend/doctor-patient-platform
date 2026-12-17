@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Appointment;
 use App\Models\City;
 use App\Models\Doctor;
 use App\Models\DoctorAvailability;
@@ -86,6 +87,20 @@ class PatientListingPhase6Test extends TestCase
             'name' => 'Patient One', 'email' => $email,
             'phone' => '03211234567', 'password' => 'patient-password',
             'role' => 'user', 'status' => 'active',
+        ]);
+    }
+
+    /** Verified review rule: naya review sirf confirmed appointment ke baad. */
+    private function makeAcceptedAppointment(Doctor $doctor, User $patient): Appointment
+    {
+        return Appointment::create([
+            'doctor_id' => $doctor->id,
+            'patient_id' => $patient->id,
+            'appointment_date' => now('Asia/Karachi')->toDateString(),
+            'preferred_time' => '10:00',
+            'consultation_type' => 'in_clinic',
+            'patient_phone' => '03211234567',
+            'status' => 'accepted',
         ]);
     }
 
@@ -255,6 +270,9 @@ class PatientListingPhase6Test extends TestCase
         $doctor = $this->makeDoctor(['slug' => 'review-doctor']);
         $patient = $this->makePatient();
         $second = $this->makePatient('second@example.com');
+        // Naya review sirf accepted appointment ke baad banta hai.
+        $this->makeAcceptedAppointment($doctor, $patient);
+        $this->makeAcceptedAppointment($doctor, $second);
 
         // Guest review nahi de sakta.
         $this->postJson('/api/v1/doctors/review-doctor/reviews', ['rating' => 5])->assertUnauthorized();

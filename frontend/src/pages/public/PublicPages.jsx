@@ -9,6 +9,9 @@ import Seo from '../../components/Seo'
 import { siteUrl } from '../../utils/siteUrl'
 import DeleteAccountCard from '../../components/DeleteAccountCard'
 import CityTypeahead from '../../components/CityTypeahead'
+import NearMeSearch from '../../components/NearMeSearch'
+import { LiveBadge, DistanceLabel } from '../../components/LiveBadge'
+import { PatientAppointmentsSection, NotificationsSection } from '../../components/Appointments'
 import { browserCanShowImage, browserCanPlayVideo } from '../../utils/media'
 
 const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0]
@@ -85,6 +88,12 @@ export function DoctorCard({ doctor }) {
           {doctor.consultation_in_clinic && <span className="badge consultation-badge ms-2">{t('inClinic')}</span>}
           {doctor.consultation_online && <span className="badge consultation-badge ms-2">{t('online')}</span>}
         </p>
+        {(doctor.live_status || doctor.distance_km != null || doctor.distance_basis === 'city') && (
+          <p className="doctor-card-badges">
+            <LiveBadge liveStatus={doctor.live_status} />
+            <DistanceLabel doctor={doctor} />
+          </p>
+        )}
         <Link className="btn btn-teal btn-sm" to={`/doctors/${doctor.slug}`}>{t('viewProfile')}</Link>
       </div>
     </article>
@@ -113,7 +122,8 @@ function DoctorSkeletons() {
 const EMPTY_FILTERS = {
   q: '', specialization_id: '', city_id: '', province_id: '',
   fee_min: '', fee_max: '', min_rating: '', consultation: '',
-  available_today: false, sort: 'rating',
+  available_today: false, live_available_today: false,
+  lat: '', lng: '', radius_km: '', sort: 'rating',
 }
 
 const NOISE_WORDS = new Set([
@@ -134,6 +144,11 @@ function filtersFromParams(params) {
     min_rating: params.get('min_rating') || '',
     consultation: params.get('consultation') || '',
     available_today: params.get('available_today') === '1',
+    live_available_today: params.get('live_available_today') === '1',
+    // Near Me location sirf URL params mein rehti hai, save nahi hoti.
+    lat: params.get('lat') || '',
+    lng: params.get('lng') || '',
+    radius_km: params.get('radius_km') || '',
     sort: params.get('sort') || 'rating',
   }
 }
@@ -265,8 +280,8 @@ export function DoctorsListingPage({ landingType = null }) {
     const params = { page, per_page: 12, sort: applied.sort, locale: ur ? 'ur' : 'en' }
     Object.entries(applied).forEach(([key, value]) => {
       if (key === 'sort') return
-      if (key === 'available_today') {
-        if (value) params.available_today = 1
+      if (key === 'available_today' || key === 'live_available_today') {
+        if (value) params[key] = 1
       } else if (value !== '') {
         params[key] = value
       }
@@ -318,6 +333,22 @@ export function DoctorsListingPage({ landingType = null }) {
   const removeChip = (matched) => {
     applyFilters({ ...applied, q: removeMatchedPart(applied.q, matched) })
   }
+
+  // Near Me: location sirf filters/URL mein, kahin save nahi.
+  // Fallback (permission deny) par lat/lng khali aur aam search.
+  const nearMeSearch = ({ q, lat, lng, radius_km }) => {
+    applyFilters({
+      ...filters,
+      q,
+      lat: lat === null || lat === undefined ? '' : String(lat),
+      lng: lng === null || lng === undefined ? '' : String(lng),
+      radius_km: radius_km || '',
+    })
+  }
+
+  const removeLocation = () => applyFilters({
+    ...applied, lat: '', lng: '', radius_km: '',
+  })
 
   const selectedCity = (lookups.data?.cities || [])
     .find((city) => String(city.id) === String(filters.city_id))
@@ -373,7 +404,16 @@ export function DoctorsListingPage({ landingType = null }) {
       <h1>{heading}</h1>
       <p className="text-muted">{headingText}</p>
       {landingMissing && <div className="alert alert-warning" role="alert">{t('landingNotFound')}</div>}
-      <button type="button" className="btn btn-outline-teal filters-toggle"
+      <NearMeSearch variant="listing" initialQuery={filters.q} onSearch={nearMeSearch} />
+      {applied.lat && applied.lng && (
+        <div className="near-me-active mt-3" role="status">
+          <span>📍 {t('nearMeActive')}{applied.radius_km ? ` (${t('radiusKm', { km: applied.radius_km })})` : ''}</span>
+          <button type="button" className="btn btn-outline-teal btn-sm" onClick={removeLocation}>
+            {t('removeLocationFilter')}
+          </button>
+        </div>
+      )}
+      <button type="button" className="btn btn-outline-teal filters-toggle mt-3"
         aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)}>
         {t('filters')}
       </button>
@@ -462,6 +502,22 @@ export function DoctorsListingPage({ landingType = null }) {
                 checked={filters.available_today} onChange={update('available_today')} />
               <label className="form-check-label" htmlFor="filter-available">{t('availableToday')}</label>
             </div>
+            <div className="form-check mb-3">
+              <input id="filter-live-available" type="checkbox" className="form-check-input"
+                checked={filters.live_available_today} onChange={update('live_available_today')} />
+              <label className="form-check-label" htmlFor="filter-live-available">{t('onlyLiveToday')}</label>
+            </div>
+            {filters.lat && filters.lng && (
+              <FormField id="filter-radius" label={t('nearMeRadius')}>
+                <select id="filter-radius" className="form-select" value={filters.radius_km}
+                  onChange={update('radius_km')}>
+                  <option value="">{t('radiusAll')}</option>
+                  {[10, 25, 50].map((km) => (
+                    <option key={km} value={km}>{t('radiusKm', { km })}</option>
+                  ))}
+                </select>
+              </FormField>
+            )}
             <FormField id="filter-sort" label={t('sortBy')}>
               <select id="filter-sort" className="form-select" value={filters.sort} onChange={update('sort')}>
                 <option value="rating">{t('sortRating')}</option>
@@ -575,6 +631,16 @@ function ReviewForm({ doctor, onSaved }) {
       </div>
     )
   }
+  // Verified review: form sirf tab jab appointment confirm ho chuki ho
+  // (can_review) ya purana review pehle se mojood ho.
+  if (doctor.can_review === false && !mine) {
+    return (
+      <div className="admin-card">
+        <h2 className="admin-title">{t('writeReview')}</h2>
+        <p className="mb-0">{t('reviewNeedsAppointment')}</p>
+      </div>
+    )
+  }
 
   const submit = async (event) => {
     event.preventDefault()
@@ -612,7 +678,7 @@ function ReviewForm({ doctor, onSaved }) {
 
   return (
     <div className="admin-card">
-      <h2 className="admin-title">{mine ? t('yourReview') : t('writeReview')}</h2>
+      <h2 className="admin-title">{mine ? t('yourReview') : t('writeReview')}{mine?.is_verified && <> <span className="badge verified-badge">✓ {t('verifiedPatient')}</span></>}</h2>
       <FormAlert message={message} />
       {notice && <div className="alert alert-success" role="status">{notice}</div>}
       {mine?.is_hidden && <div className="alert alert-warning" role="status">{t('reviewHiddenNotice')}</div>}
@@ -643,6 +709,156 @@ function ReviewForm({ doctor, onSaved }) {
         </div>
       </form>
     </div>
+  )
+}
+
+function todayLocalDate() {
+  const now = new Date()
+  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000)
+  return local.toISOString().slice(0, 10)
+}
+
+/**
+ * Doctor profile par appointment request form.
+ * Guest ko login ka saaf message, doctor/admin ko form nahi,
+ * patient ko date/time/type/phone/note wala form.
+ */
+function AppointmentForm({ doctor }) {
+  const { t } = useTranslation()
+  const { user } = useAuth()
+  const offeredTypes = [
+    ...(doctor.consultation_in_clinic ? ['in_clinic'] : []),
+    ...(doctor.consultation_online ? ['online'] : []),
+  ]
+  const [form, setForm] = useState({
+    appointment_date: '', preferred_time: '',
+    consultation_type: offeredTypes[0] || 'in_clinic',
+    patient_phone: user?.phone || '', note: '',
+  })
+  const [minDate] = useState(todayLocalDate)
+  const [errors, setErrors] = useState({})
+  const [message, setMessage] = useState('')
+  const [sent, setSent] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  if (!user) {
+    return (
+      <section className="admin-card">
+        <h2 className="admin-title">{t('bookAppointment')}</h2>
+        <p>{t('loginToBook')}</p>
+        <div className="d-flex flex-wrap gap-2">
+          <Link className="btn btn-teal" to="/patient/login">{t('loginAsPatient')}</Link>
+          <Link className="btn btn-outline-teal" to="/patient/register">{t('registerAsPatient')}</Link>
+        </div>
+      </section>
+    )
+  }
+  if (user.role !== 'user') {
+    return (
+      <section className="admin-card">
+        <h2 className="admin-title">{t('bookAppointment')}</h2>
+        <p className="mb-0">{t('onlyPatientsBook')}</p>
+      </section>
+    )
+  }
+  if (sent) {
+    return (
+      <section className="admin-card">
+        <h2 className="admin-title">{t('bookAppointment')}</h2>
+        <div className="alert alert-success" role="status">
+          <strong>{t('appointmentSentTitle')}</strong>
+          <p className="mb-0 mt-2">{t('appointmentSentText')}</p>
+        </div>
+        <div className="d-flex flex-wrap gap-2">
+          <Link className="btn btn-teal" to="/patient/dashboard">{t('viewMyAppointments')}</Link>
+          <button type="button" className="btn btn-outline-teal" onClick={() => setSent(false)}>
+            {t('bookAnotherAppointment')}
+          </button>
+        </div>
+      </section>
+    )
+  }
+
+  const update = (field) => (event) => setForm(
+    (current) => ({ ...current, [field]: event.target.value }),
+  )
+
+  const submit = async (event) => {
+    event.preventDefault()
+    setBusy(true); setErrors({}); setMessage('')
+    try {
+      await api.post(`/doctors/${doctor.slug}/appointments`, {
+        appointment_date: form.appointment_date,
+        preferred_time: form.preferred_time,
+        consultation_type: form.consultation_type,
+        patient_phone: form.patient_phone.trim(),
+        note: form.note.trim() || null,
+      })
+      setSent(true)
+    } catch (err) {
+      const extracted = extractErrors(err, t('genericError'))
+      setErrors(extracted.fields)
+      setMessage(extracted.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="admin-card">
+      <h2 className="admin-title">{t('bookAppointment')}</h2>
+      <FormAlert message={message} />
+      {offeredTypes.length === 0 ? (
+        <div className="alert alert-warning mb-0" role="status">{t('appointmentNoConsultationType')}</div>
+      ) : (
+        <form onSubmit={submit} noValidate>
+          <div className="row">
+            <div className="col-sm-6">
+              <FormField id="appointment-date" label={t('appointmentDate')} error={errors.appointment_date}>
+                <input id="appointment-date" type="date" className="form-control" min={minDate}
+                  value={form.appointment_date} onChange={update('appointment_date')} required />
+              </FormField>
+            </div>
+            <div className="col-sm-6">
+              <FormField id="appointment-time" label={t('preferredTime')} error={errors.preferred_time}>
+                <input id="appointment-time" type="time" className="form-control"
+                  value={form.preferred_time} onChange={update('preferred_time')} required />
+              </FormField>
+            </div>
+          </div>
+          <fieldset className="mb-3">
+            <legend className="form-label fw-semibold">{t('consultationType')}</legend>
+            {offeredTypes.map((type) => (
+              <label key={type} className="form-check form-check-inline">
+                <input type="radio" name="consultation-type" className="form-check-input"
+                  value={type} checked={form.consultation_type === type}
+                  onChange={update('consultation_type')} />
+                <span className="form-check-label">{type === 'online' ? t('online') : t('inClinic')}</span>
+              </label>
+            ))}
+            {errors.consultation_type && (
+              <div className="invalid-feedback d-block" role="alert">{errors.consultation_type[0]}</div>
+            )}
+          </fieldset>
+          <FormField id="appointment-phone" label={t('patientPhoneLabel')} error={errors.patient_phone}>
+            <input id="appointment-phone" type="tel" className="form-control" autoComplete="tel"
+              placeholder="03001234567" value={form.patient_phone}
+              onChange={update('patient_phone')} required />
+          </FormField>
+          <FormField id="appointment-note" label={t('appointmentNote')} error={errors.note}>
+            <textarea id="appointment-note" className="form-control" rows="3" maxLength="500"
+              placeholder={t('appointmentNotePlaceholder')} value={form.note}
+              onChange={update('note')} />
+          </FormField>
+          <button type="submit" className="btn btn-teal" disabled={busy}>
+            {busy ? t('pleaseWait') : t('sendAppointmentRequest')}
+          </button>
+          <p className="text-muted mt-3 mb-0">
+            <Link to="/refund-policy">{t('refundPolicy')}</Link>
+          </p>
+        </form>
+      )}
+    </section>
   )
 }
 
@@ -801,6 +1017,12 @@ export function PublicDoctorProfilePage() {
             {doctor.consultation_in_clinic && <span className="badge consultation-badge ms-2">{t('inClinic')}</span>}
             {doctor.consultation_online && <span className="badge consultation-badge ms-2">{t('online')}</span>}
           </p>
+          {(doctor.live_status || doctor.distance_km != null || doctor.distance_basis === 'city') && (
+            <p className="doctor-card-badges">
+              <LiveBadge liveStatus={doctor.live_status} />
+              <DistanceLabel doctor={doctor} />
+            </p>
+          )}
           <div className="d-flex flex-wrap gap-2">
             {doctor.phone && <a className="btn btn-teal" href={`tel:+${intl}`}>{t('callDoctor')}: <span dir="ltr">{doctor.phone}</span></a>}
             {doctor.phone && (
@@ -813,6 +1035,8 @@ export function PublicDoctorProfilePage() {
           {shareNotice && <p className="notice" role="status">{shareNotice}</p>}
         </div>
       </section>
+
+      <AppointmentForm doctor={doctor} />
 
       {(doctor.qualifications || doctor.pmdc_number || doctor.experience_years > 0) && (
         <section className="admin-card">
@@ -892,6 +1116,9 @@ export function PublicDoctorProfilePage() {
           <article key={review.id} className="review-item">
             <p className="mb-1">
               <strong>{review.patient_name}</strong>{' '}
+              {review.is_verified && (
+                <span className="badge verified-badge">✓ {t('verifiedPatient')}</span>
+              )}{' '}
               <Stars value={review.rating} />{' '}
               <small className="text-muted">{formatDate(review.created_at, i18n.language)}</small>
             </p>
@@ -957,6 +1184,9 @@ function PatientReviewEditor({ review, onChanged }) {
         {review.doctor?.slug ? (
           <Link to={`/doctors/${review.doctor.slug}`}><strong>{doctorNameText}</strong></Link>
         ) : <strong>{doctorNameText}</strong>}
+        {review.is_verified && (
+          <>{' '}<span className="badge verified-badge">✓ {t('verifiedPatient')}</span></>
+        )}
         {' '}<Stars value={review.rating} />{' '}
         <small className="text-muted">{formatDate(review.created_at, i18n.language)}</small>
       </p>
@@ -1050,6 +1280,10 @@ export function PatientDashboardPage() {
       <h1>{t('patientDashboard')}</h1>
       <p className="fs-5">{t('welcome')}, {user.name}</p>
       <p><Link className="btn btn-teal" to="/doctors">{t('browseDoctors')}</Link></p>
+
+      <PatientAppointmentsSection />
+
+      <NotificationsSection />
 
       <section className="admin-card">
         <h2 className="admin-title">{t('myInformation')}</h2>

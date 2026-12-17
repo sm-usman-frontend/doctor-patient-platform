@@ -13,7 +13,7 @@ class AdminSettingsController extends Controller
     use ApiResponses;
 
     private const KEYS = [
-        'subscription_fee', 'subscription_days', 'grace_days', 'admin_contact_phone',
+        'subscription_fee', 'subscription_days', 'grace_days', 'admin_contact_phone', 'support_hours',
         'easypaisa_account_number', 'easypaisa_account_title',
         'jazzcash_account_number', 'jazzcash_account_title',
     ];
@@ -26,6 +26,7 @@ class AdminSettingsController extends Controller
             'subscription_days' => (int) ($values['subscription_days'] ?: 30),
             'grace_days' => (int) ($values['grace_days'] ?? 3),
             'admin_contact_phone' => $values['admin_contact_phone'] ?? '',
+            'support_hours' => $values['support_hours'] ?: '9 AM - 9 PM',
             'easypaisa_account_number' => $values['easypaisa_account_number'] ?? '',
             'easypaisa_account_title' => $values['easypaisa_account_title'] ?? '',
             'jazzcash_account_number' => $values['jazzcash_account_number'] ?? '',
@@ -41,6 +42,7 @@ class AdminSettingsController extends Controller
             'subscription_days' => ['sometimes', 'integer', 'min:1', 'max:365'],
             'grace_days' => ['sometimes', 'integer', 'min:0', 'max:60'],
             'admin_contact_phone' => $phone,
+            'support_hours' => ['nullable', 'string', 'max:100'],
             'easypaisa_account_number' => $phone,
             'easypaisa_account_title' => ['nullable', 'string', 'max:100'],
             'jazzcash_account_number' => $phone,

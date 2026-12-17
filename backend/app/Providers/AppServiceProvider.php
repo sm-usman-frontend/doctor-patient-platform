@@ -46,6 +46,8 @@ class AppServiceProvider extends ServiceProvider
             ->by('suggestions:'.$request->ip()));
         RateLimiter::for('reviews', fn (Request $request) => Limit::perMinute(10)
             ->by('reviews:'.($request->user()?->id ?: $request->ip())));
+        RateLimiter::for('appointments', fn (Request $request) => Limit::perMinute(10)
+            ->by('appointments:'.($request->user()?->id ?: $request->ip())));
         RateLimiter::for('resubscription', fn (Request $request) => Limit::perMinute(5)
             ->by('resubscription:'.($request->user()?->id ?: $request->ip())));
     }

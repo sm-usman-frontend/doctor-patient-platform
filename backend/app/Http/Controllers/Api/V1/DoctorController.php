@@ -91,7 +91,7 @@ class DoctorController extends Controller
         if (is_string($request->input('phone'))) {
             $merge['phone'] = preg_replace('/[\s\-()]+/', '', trim($request->input('phone')));
         }
-        foreach (['name_ur', 'pmdc_number', 'clinic_name', 'fee', 'about_ur', 'city_name', 'custom_specialization', 'specialization_name', 'specialization_id', 'city_id'] as $field) {
+        foreach (['name_ur', 'pmdc_number', 'clinic_name', 'fee', 'about_ur', 'city_name', 'custom_specialization', 'specialization_name', 'specialization_id', 'city_id', 'latitude', 'longitude'] as $field) {
             if ($request->input($field) === '') {
                 $merge[$field] = null;
             }
@@ -126,6 +126,10 @@ class DoctorController extends Controller
             'about_ur' => ['nullable', 'string', 'max:1000'],
             'consultation_in_clinic' => ['nullable', 'boolean'],
             'consultation_online' => ['nullable', 'boolean'],
+            // Clinic exact location (Near Me): dono sath ya dono khali,
+            // sirf Pakistan ki hudood ke andar.
+            'latitude' => ['nullable', 'numeric', 'required_with:longitude', 'between:23,37.5'],
+            'longitude' => ['nullable', 'numeric', 'required_with:latitude', 'between:60.5,77.5'],
         ]);
 
         if (empty($data['consultation_in_clinic']) && empty($data['consultation_online'])) {
@@ -260,6 +264,34 @@ class DoctorController extends Controller
         return $this->success($this->profileData($this->doctor($request)), 'Media removed successfully.');
     }
 
+    /**
+     * Aaj (Asia/Karachi) ki live availability set karo.
+     * Sirf approved doctor; kal ki setting aaj khud null ho jati hai
+     * (Doctor::liveStatus date check karta hai).
+     */
+    public function liveAvailability(Request $request): JsonResponse
+    {
+        $doctor = $this->doctor($request);
+        $this->ensureCanEdit($doctor);
+
+        $data = $request->validate([
+            'available' => ['required', 'boolean'],
+        ]);
+
+        $doctor->update([
+            'live_available' => $data['available'],
+            'live_available_date' => now('Asia/Karachi')->toDateString(),
+        ]);
+        $doctor->refresh();
+
+        return $this->success([
+            'live_status' => $doctor->liveStatus(),
+            'live_available_date' => $doctor->live_available_date?->toDateString(),
+        ], $data['available']
+            ? 'You are marked available today.'
+            : 'You are marked unavailable today.');
+    }
+
     public function reviews(Request $request): JsonResponse
     {
         $doctor = $this->doctor($request);
@@ -273,6 +305,7 @@ class DoctorController extends Controller
             'patient_name' => $review->user?->name,
             'rating' => $review->rating,
             'comment' => $review->comment,
+            'is_verified' => (bool) $review->is_verified,
             'created_at' => $review->created_at?->toISOString(),
         ]);
 
@@ -445,6 +478,10 @@ class DoctorController extends Controller
             : null;
 
         return [
+            'latitude' => $doctor->latitude !== null ? (float) $doctor->latitude : null,
+            'longitude' => $doctor->longitude !== null ? (float) $doctor->longitude : null,
+            'live_status' => $doctor->liveStatus(),
+            'live_available_date' => $doctor->live_available_date?->toDateString(),
             'status' => $doctor->status,
             'subscription_status' => $doctor->subscription_status,
             'computed_status' => $subscriptions->computedStatus($doctor),
@@ -484,6 +521,10 @@ class DoctorController extends Controller
             'profile_image_url' => $media($doctor->profile_image),
             'clinic_image_url' => $media($doctor->clinic_image),
             'clinic_video_url' => $media($doctor->clinic_video),
+            'latitude' => $doctor->latitude !== null ? (float) $doctor->latitude : null,
+            'longitude' => $doctor->longitude !== null ? (float) $doctor->longitude : null,
+            'live_status' => $doctor->liveStatus(),
+            'live_available_date' => $doctor->live_available_date?->toDateString(),
             'status' => $doctor->status,
             'subscription_status' => $doctor->subscription_status,
             'rejection_reason' => $doctor->rejection_reason,

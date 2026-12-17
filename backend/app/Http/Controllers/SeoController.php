@@ -27,6 +27,7 @@ class SeoController extends Controller
         $urls[] = [$base.'/privacy-policy', null, 'monthly', '0.3'];
         $urls[] = [$base.'/terms', null, 'monthly', '0.3'];
         $urls[] = [$base.'/medical-disclaimer', null, 'monthly', '0.3'];
+        $urls[] = [$base.'/refund-policy', null, 'monthly', '0.3'];
 
         Doctor::query()
             ->publiclyVisible()

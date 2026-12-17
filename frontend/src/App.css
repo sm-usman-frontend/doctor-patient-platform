@@ -510,3 +510,73 @@ a{color:var(--teal-dark)}
 @media (prefers-reduced-motion: reduce){
   .splash-progress span{animation:none;width:100%}
 }
+
+/* ---------- Near Me / live badge / distance ---------- */
+.near-me{margin-top:1.15rem}
+.near-me-hero{text-align:center}
+.near-me-button{border-radius:999px;padding:.65rem 1.7rem;font-weight:800;min-height:50px}
+.near-me-panel{max-width:760px;margin:1rem auto 0;background:#fff;color:var(--navy);
+  border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow);
+  padding:1.25rem;text-align:start}
+.near-me-listing .near-me-panel{margin-inline:0;max-width:none}
+.near-me-title{font-size:1.2rem;font-weight:800;margin-bottom:.35rem}
+.near-me-text{color:var(--ink-soft);margin-bottom:1rem}
+.near-me-status{font-weight:700;color:var(--ink-soft)}
+.near-me-status-ok{color:var(--success)}
+.live-badge{display:inline-flex;align-items:center;gap:.4rem;vertical-align:middle}
+.live-badge .live-dot{width:.55rem;height:.55rem;border-radius:50%;flex:0 0 auto}
+.live-badge-available{background:var(--success-bg);color:var(--success)}
+.live-badge-available .live-dot{background:#198754;box-shadow:0 0 0 3px rgba(25,135,84,.22)}
+.live-badge-unavailable{background:#e9ecef;color:#495057}
+.live-badge-unavailable .live-dot{background:#868e96}
+.distance-label{display:inline-block;font-weight:700;color:var(--teal-dark)}
+.doctor-card-badges{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;margin-bottom:.55rem}
+.near-me-active{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin-bottom:1rem;
+  background:var(--mint);border:1px solid var(--border);border-radius:var(--radius);
+  padding:.7rem 1rem;font-weight:700}
+
+/* ---------- Appointments / notifications ---------- */
+.appointment-item{border-top:1px solid var(--border-soft);padding:1rem 0}
+.appointment-item:first-of-type{border-top:0}
+.appointment-status-pending{background:var(--warning-bg);color:var(--warning)}
+.appointment-status-accepted{background:var(--success-bg);color:var(--success)}
+.appointment-status-completed{background:var(--teal-soft);color:var(--teal-dark)}
+.appointment-status-rejected{background:var(--danger-bg);color:var(--danger)}
+.appointment-status-cancelled{background:#e9ecef;color:#495057}
+.appointment-reason-form{margin-top:.75rem;background:#fbfefd;border:1px solid var(--border-soft);
+  border-radius:.75rem;padding:.9rem}
+.notification-item{border-top:1px solid var(--border-soft);padding:.85rem .6rem;border-radius:.5rem}
+.notification-item:first-of-type{border-top:0}
+.notification-unread{background:var(--mint);border-inline-start:4px solid var(--teal)}
+.verified-badge{background:var(--success-bg);color:var(--success);vertical-align:middle}
+.live-toggle{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
+.live-toggle .btn{min-height:56px;font-size:1.02rem;border-radius:var(--radius);padding:.7rem .8rem}
+.live-toggle .btn[aria-pressed="true"]{box-shadow:var(--shadow)}
+.clinic-location{border:1px solid var(--border-soft);border-radius:.75rem;padding:1rem;
+  background:#fbfefd}
+.clinic-location legend{float:none;width:auto;padding:0 .4rem;margin-bottom:.25rem}
+@media (max-width:576px){
+  .live-toggle{grid-template-columns:1fr}
+  .near-me-panel{padding:1rem}
+  .near-me-button{width:100%}
+}
+
+/* ---------- WhatsApp support floating button ---------- */
+.whatsapp-support{position:fixed;bottom:1rem;inset-inline-end:1rem;z-index:1030;
+  display:flex;align-items:center;gap:.6rem;max-width:min(16rem,calc(100vw - 2rem));
+  background:#128c4b;color:#fff;text-decoration:none;border-radius:999px;
+  padding:.6rem 1.05rem .6rem .85rem;box-shadow:0 10px 28px rgba(18,50,74,.35);
+  line-height:1.3}
+[dir="rtl"] .whatsapp-support{padding:.6rem .85rem .6rem 1.05rem}
+.whatsapp-support:hover,.whatsapp-support:focus{background:#0d7340;color:#fff}
+.whatsapp-support-icon{width:1.7rem;height:1.7rem;flex:0 0 auto}
+.whatsapp-support-text{display:flex;flex-direction:column;min-width:0;text-align:start}
+.whatsapp-support-text strong{font-size:.95rem;white-space:nowrap}
+.whatsapp-support-text small{font-size:.78rem;color:#d9f2e2;overflow-wrap:anywhere}
+/* Floating button footer ke text ko na dhake */
+.site-footer{padding-bottom:6rem}
+@media (max-width:576px){
+  .whatsapp-support{bottom:.75rem;inset-inline-end:.75rem;padding:.55rem .9rem .55rem .75rem}
+  [dir="rtl"] .whatsapp-support{padding:.55rem .75rem .55rem .9rem}
+  .whatsapp-support-icon{width:1.5rem;height:1.5rem}
+}

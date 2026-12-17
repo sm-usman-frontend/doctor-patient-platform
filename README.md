@@ -709,3 +709,54 @@ Hacker ki localhost testing ke baad ye tabdeeliyan hui hain:
   wohi accept ho jata hai (`specialization_name`), chahe list mein
   ho ya na ho. Registration aur profile edit dono par. Purana
   `specialization_id` aur `custom_specialization` bhi chalta hai.
+
+
+## Phase A: Appointment, Live Availability, Verified Review, Near Me (17 December 2026)
+
+Marham ke gaps walay plan ka Phase A aur hacker ki Near Me hidayat
+mukammal hai. Video consultation, lab tests aur medicine delivery
+abhi nahi banaye, woh Phase C (baad ka) hai.
+
+- **Appointment request:** patient doctor profile se date, time,
+  in-clinic/online, phone aur note ke sath request bhejta hai. Doctor
+  dashboard se Accept / Reject (wajah lazmi) / Complete / Cancel karta
+  hai, patient bhi cancel kar sakta hai. Har status (pending,
+  accepted, rejected, cancelled, completed) dono dashboards mein saaf
+  dikhta hai, dono ko email (English/Urdu) aur dashboard notification
+  jati hai. Super Admin tamam appointments dekh sakta hai. Ek patient
+  ek doctor ko ek din mein duplicate pending request nahi bhej sakta,
+  guzri hui date reject hoti hai. Patient ka phone sirf usi doctor ko
+  dikhta hai jis ko appointment bheji gayi.
+- **Live availability:** doctor ek button se "aaj clinic par hoon /
+  nahi hoon" set karta hai. Setting sirf usi din (Asia/Karachi) ke
+  liye hai, aglay din khud reset samjhi jati hai. Listing card aur
+  profile par badge aata hai aur "sirf aaj available" filter kaam
+  karta hai. Purani weekly timings aur available-today filter waisay
+  hi hain.
+- **Verified review:** naya review sirf woh patient de sakta hai jis
+  ki appointment doctor ne accept ya complete ki ho, review par
+  "Verified Patient" badge aata hai. Baghair appointment walay ko
+  saaf message milta hai. Purane reviews delete nahi hue.
+- **Near Me / Mere Nazdeek:** home aur listing par button hai. Click
+  par browser location permission mangta hai, user apni zaroorat
+  likhta hai (maslan "dil ka doctor", smart search English/Urdu/Roman
+  Urdu) aur radius (10/25/50 km ya sab) chun sakta hai. Nazdeek
+  tareen doctor pehle aata hai, card par faasla km mein likha hota
+  hai (backend Haversine se calculate karta hai). Doctor registration
+  aur profile edit mein "Meri mojooda location use karo" button se
+  clinic location set hoti hai, haath se bhi likh sakte hain, Pakistan
+  ki hudood se bahar value reject hoti hai. Jis doctor ki exact
+  location nahi, woh sheher match par baad mein aata hai aur faasla
+  "sheher ke hisaab se" saaf likha hota hai, jhoota faasla nahi
+  dikhaya jata. Permission na mile to sheher likh kar search ka
+  fallback hai. Patient ki location save nahi ki jati, sirf search
+  ke liye istemal hoti hai (privacy page mein likha hai).
+- **Refund / cancellation policy:** `/refund-policy` page English +
+  Urdu, footer se link. Doctor listing fee aur appointment
+  cancellation ke rules saaf likhe hain, koi jhoota waada nahi.
+- **WhatsApp support:** har page par floating button, number aur
+  jawab ka waqt (support hours) admin settings se aata hai,
+  hardcode nahi. Admin Settings mein support hours badal sakte hain.
+- Migration `2026_12_17_180000_phase_a_appointments_near_me`
+  start-local.bat chalane par khud lag jati hai, alag command nahi
+  chalani.

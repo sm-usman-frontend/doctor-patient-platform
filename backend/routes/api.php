@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AdminCatalogController;
+use App\Http\Controllers\Api\V1\AppointmentController;
+use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\AdminController;
 use App\Http\Controllers\Api\V1\AdminSettingsController;
 use App\Http\Controllers\Api\V1\AuthController;
@@ -27,6 +29,7 @@ Route::prefix('v1')->group(function () {
         ->middleware('throttle:suggestions');
     Route::get('/specializations', [LookupController::class, 'specializations']);
     Route::get('/settings/payment-methods', [SettingsController::class, 'paymentMethods']);
+    Route::get('/settings/support', [SettingsController::class, 'support']);
 
     // Patient public hissa: sirf approved active/grace doctors.
     // Search smart hai: English, Urdu aur Roman Urdu ek hi box mein.
@@ -74,6 +77,19 @@ Route::prefix('v1')->group(function () {
         Route::delete('/patient/reviews/{review}', [ReviewController::class, 'destroyPatientReview'])
             ->middleware('throttle:reviews');
 
+        // Appointments: patient sirf role:user, doctor/admin ko 403.
+        Route::post('/doctors/{slug}/appointments', [AppointmentController::class, 'store'])
+            ->middleware(['role:user', 'throttle:appointments']);
+        Route::prefix('patient')->middleware('role:user')->group(function () {
+            Route::get('/appointments', [AppointmentController::class, 'patientIndex']);
+            Route::post('/appointments/{appointment}/cancel', [AppointmentController::class, 'patientCancel']);
+        });
+
+        // Dashboard notifications: har login role, sirf apni.
+        Route::get('/notifications', [NotificationController::class, 'index']);
+        Route::post('/notifications/read-all', [NotificationController::class, 'readAll']);
+        Route::post('/notifications/{notification}/read', [NotificationController::class, 'read']);
+
         // Doctor dashboard: sirf role:doctor, doctor sirf apna data.
         Route::prefix('doctor')->middleware('role:doctor')->group(function () {
             Route::get('/dashboard', [DoctorController::class, 'dashboard']);
@@ -82,6 +98,12 @@ Route::prefix('v1')->group(function () {
             Route::put('/availability', [DoctorController::class, 'updateAvailability']);
             Route::post('/media/{type}', [DoctorController::class, 'updateMedia']);
             Route::delete('/media/{type}', [DoctorController::class, 'deleteMedia']);
+            Route::get('/appointments', [AppointmentController::class, 'doctorIndex']);
+            Route::post('/appointments/{appointment}/accept', [AppointmentController::class, 'doctorAccept']);
+            Route::post('/appointments/{appointment}/reject', [AppointmentController::class, 'doctorReject']);
+            Route::post('/appointments/{appointment}/complete', [AppointmentController::class, 'doctorComplete']);
+            Route::post('/appointments/{appointment}/cancel', [AppointmentController::class, 'doctorCancel']);
+            Route::post('/live-availability', [DoctorController::class, 'liveAvailability']);
             Route::get('/reviews', [DoctorController::class, 'reviews']);
             Route::get('/messages', [DoctorController::class, 'messages']);
             Route::post('/messages/read-all', [DoctorController::class, 'markAllMessagesRead']);
@@ -112,6 +134,7 @@ Route::prefix('v1')->group(function () {
             Route::delete('/doctors/{doctor}/messages/{message}', [AdminController::class, 'deleteMessage']);
             Route::get('/users', [AdminController::class, 'users']);
             Route::post('/users/{user}/toggle-status', [AdminController::class, 'toggleUserStatus']);
+            Route::get('/appointments', [AppointmentController::class, 'adminIndex']);
             Route::get('/reviews', [AdminController::class, 'reviews']);
             Route::post('/reviews/{review}/hide', [AdminController::class, 'hideReview']);
             Route::post('/reviews/{review}/unhide', [AdminController::class, 'unhideReview']);

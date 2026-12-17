@@ -14,6 +14,7 @@ class SettingsSeeder extends Seeder
             'subscription_days' => '30',
             'grace_days' => '3',
             'admin_contact_phone' => '03205584403',
+            'support_hours' => '9 AM - 9 PM',
             // Hacker ke diye hue asal account, admin panel se badle ja sakte hain.
             'easypaisa_account_number' => '03148009273',
             'easypaisa_account_title' => 'USMAN ABBAS QURESHI',

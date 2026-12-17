@@ -40,4 +40,15 @@ class SettingsController extends Controller
             ],
         ], 'Payment methods.');
     }
+
+    /** Public support maloomat: WhatsApp number aur support hours. */
+    public function support(): JsonResponse
+    {
+        $values = Setting::valuesFor(['admin_contact_phone', 'support_hours']);
+
+        return $this->success([
+            'whatsapp_number' => $values['admin_contact_phone'] ?: '03205584403',
+            'support_hours' => $values['support_hours'] ?: '9 AM - 9 PM',
+        ], 'Support details.');
+    }
 }

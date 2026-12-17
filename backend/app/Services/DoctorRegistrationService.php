@@ -96,6 +96,8 @@ class DoctorRegistrationService
                     'about_ur' => $data['about_ur'] ?? null,
                     'consultation_in_clinic' => $data['consultation_in_clinic'] ?? true,
                     'consultation_online' => $data['consultation_online'] ?? false,
+                    'latitude' => isset($data['latitude']) ? (float) $data['latitude'] : null,
+                    'longitude' => isset($data['longitude']) ? (float) $data['longitude'] : null,
                     'profile_image' => $paths['profile_image'],
                     'clinic_image' => $paths['clinic_image'],
                     'clinic_video' => $paths['clinic_video'],
